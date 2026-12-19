@@ -1,0 +1,20 @@
+Phase 7 only: server side of live multiplayer. A throwaway script client is enough; the real UI is phase 8.
+Read PROJECT_RULES.md, docs/PROGRESS.md, docs/TRANSACTIONS_CONCURRENCY.md, requirements/02_FEATURES/play.md. In server: npm i socket.io; the seed must have time controls.
+
+1. Socket.IO on the same HTTP server. Handshake auth with the "sid" cookie via the SAME session lookup as REST; reject unauthenticated sockets. Each user joins room "user:{id}".
+2. Challenges (REST): POST /api/challenges {time_control_id,is_rated,color_preference,rating_min,rating_max, target_user_id?, link?}; GET /api/challenges/open; POST /api/challenges/:id/accept; POST /api/challenges/:id/cancel; GET /api/challenges/link/:token. Quick play: socket "queue:join" {time_control_id,is_rated}; in-memory queue pairs by time control + rating range (range widens with wait time); never pairs a user with themselves or a banned account. Duplicate-game guard: a user with an active game cannot queue or accept (error code ALREADY_IN_GAME). Custom time control {base,increment} is allowed: find-or-create a time_controls row; class by base seconds (<180 bullet, 180-599 blitz, >=600 rapid). Match = insert games row (colors random when needed), emit "game:start" to both.
+3. gameService: in-memory Map of active games {chess.js instance, clocks, last_move_at, timers}. SERVER-AUTHORITATIVE:
+   - "game:move" {gameId,from,to,promotion}: check sender and turn, validate with chess.js (try/catch), compute time spent from server timestamps, add increment, then ONE transaction inserts the moves row and updates games (current_fen, clocks, last_move_at, pgn).
+   - Clocks start only after both sides have moved once; before that a side that does not make its first move within 30 s aborts the game (status 'aborted', no rating change). "game:abort" allowed only before the 2nd ply.
+   - Timeout: setTimeout for the exact remaining time, rescheduled on every move. Flagged player loses unless the opponent has insufficient mating material (then draw).
+   - Events: game:state (fen, moves, clocks, server_time), game:move, game:over, draw:offer/accept/decline, game:resign, rematch:offer/accept.
+   - Auto endings: checkmate, stalemate, threefold repetition, fifty-move, insufficient material.
+   - If all of a player's sockets are gone for 60 s they lose by 'abandonment'; reconnecting rejoins and receives game:state.
+4. Finishing a game = ONE transaction using db.transaction(fn).immediate() with retry on SQLITE_BUSY: update games (status, result, termination, ended_at, version=version+1); if is_rated, update both ratings with Elo (K=32, pure function in src/utils/elo.js, floor 100) using the validation protocol (UPDATE ... WHERE user_id=? AND category=? AND version=? SET version=version+1; if 0 rows changed, re-read and retry), update the two rating rows in ASCENDING user_id order (deadlock avoidance), insert two rating_history rows. Unrated/aborted games change no ratings.
+5. Boot recovery: on start load games with status 'active'; those with last_move_at older than 10 minutes are marked aborted, the rest are restored with clocks.
+6. GET /api/games/:id (finished games public; active games participants only) including moves.
+7. server/scripts/play-test.js: logs in two seeded users, connects two sockets, plays fool's mate and prints the events.
+
+TESTS (vitest, fake timers): elo.js (equal ratings +/-16, upset case, floor); timeout flag; increment; abort before 2nd ply; illegal move rejected with state unchanged; wrong-turn move rejected; resign; draw offer flow; duplicate-game guard; a forced failure inside the finish transaction leaves no half-finished game; a rated finish writes exactly 2 rating_history rows; a stale version causes a retry, not a lost update.
+
+DONE WHEN (show output): tests pass, `node scripts/play-test.js` completes a game, and a SQL query shows the finished game, its moves, and changed ratings. Update docs/PROGRESS.md. Do not start phase 8.

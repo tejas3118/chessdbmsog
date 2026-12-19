@@ -1,0 +1,173 @@
+import { useMemo, useState } from 'react';
+import { Chessboard } from 'react-chessboard';
+
+const BOARD_THEMES = {
+  green: { light: '#eeeed2', dark: '#769656' },
+  wood: { light: '#ecd4b4', dark: '#b58863' },
+  blue: { light: '#dee3e6', dark: '#8ca2ad' },
+};
+
+const PROMO_PIECES = [
+  { key: 'q', label: 'Queen', w: '♕', b: '♛' },
+  { key: 'r', label: 'Rook', w: '♖', b: '♜' },
+  { key: 'b', label: 'Bishop', w: '♗', b: '♝' },
+  { key: 'n', label: 'Knight', w: '♘', b: '♞' },
+];
+
+export function GameBoard({
+  fen,
+  turn = 'w',
+  orientation = 'white',
+  lastMove = null,
+  checkSquare = null,
+  readOnly = false,
+  preferences = null,
+  getLegalTargets,
+  isPromotionMove,
+  onMove,
+  boardWidth = 480,
+}) {
+  const [selectedSquare, setSelectedSquare] = useState(null);
+  const [pendingPromo, setPendingPromo] = useState(null);
+
+  const theme = BOARD_THEMES[preferences?.board_theme] || BOARD_THEMES.green;
+  const showCoords = (preferences?.coordinates ?? 'inside') !== 'none';
+  const showLegal = preferences ? Boolean(preferences.show_legal_moves) : true;
+  const highlightLast = preferences ? Boolean(preferences.highlight_last_move) : true;
+
+  const legalTargets = useMemo(() => {
+    if (!selectedSquare || readOnly || !getLegalTargets) return [];
+    return getLegalTargets(selectedSquare);
+  }, [selectedSquare, readOnly, getLegalTargets, fen]);
+
+  const customSquareStyles = useMemo(() => {
+    const styles = {};
+    if (highlightLast && lastMove) {
+      styles[lastMove.from] = { backgroundColor: 'rgba(255, 255, 51, 0.35)' };
+      styles[lastMove.to] = { backgroundColor: 'rgba(255, 255, 51, 0.45)' };
+    }
+    if (checkSquare) {
+      styles[checkSquare] = {
+        background:
+          'radial-gradient(circle, rgba(224,90,71,0.9) 0%, rgba(224,90,71,0.35) 70%, transparent 100%)',
+      };
+    }
+    if (selectedSquare) {
+      styles[selectedSquare] = {
+        ...(styles[selectedSquare] || {}),
+        boxShadow: 'inset 0 0 0 3px rgba(129, 182, 76, 0.9)',
+      };
+    }
+    if (showLegal && selectedSquare) {
+      for (const t of legalTargets) {
+        styles[t.square] = {
+          ...(styles[t.square] || {}),
+          background: t.isCapture
+            ? 'radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.28) 60%)'
+            : 'radial-gradient(circle, rgba(0, 0, 0, 0.24) 22%, transparent 25%)',
+        };
+      }
+    }
+    return styles;
+  }, [highlightLast, lastMove, checkSquare, selectedSquare, showLegal, legalTargets]);
+
+  const attemptMove = (from, to) => {
+    if (readOnly || !onMove) return false;
+    if (isPromotionMove && isPromotionMove(from, to)) {
+      setPendingPromo({ from, to });
+      setSelectedSquare(null);
+      return false;
+    }
+    const ok = onMove(from, to);
+    setSelectedSquare(null);
+    return ok;
+  };
+
+  const handlePieceDrop = (sourceSquare, targetSquare) => {
+    if (readOnly || sourceSquare === targetSquare) return false;
+    return attemptMove(sourceSquare, targetSquare);
+  };
+
+  const handleSquareClick = (square) => {
+    if (readOnly) return;
+    if (selectedSquare) {
+      if (selectedSquare === square) {
+        setSelectedSquare(null);
+        return;
+      }
+      const isTarget = legalTargets.some((t) => t.square === square);
+      if (isTarget) {
+        attemptMove(selectedSquare, square);
+        return;
+      }
+    }
+    const targets = getLegalTargets ? getLegalTargets(square) : [];
+    setSelectedSquare(targets.length > 0 ? square : null);
+  };
+
+  const handlePromoPick = (piece) => {
+    if (!pendingPromo) return;
+    onMove(pendingPromo.from, pendingPromo.to, piece);
+    setPendingPromo(null);
+  };
+
+  return (
+    <div style={{ position: 'relative', width: 'fit-content', maxWidth: '100%' }}>
+      <Chessboard
+        id="chessdb-board"
+        position={fen}
+        boardOrientation={orientation}
+        boardWidth={boardWidth}
+        arePiecesDraggable={!readOnly}
+        showBoardNotation={showCoords}
+        customLightSquareStyle={{ backgroundColor: theme.light }}
+        customDarkSquareStyle={{ backgroundColor: theme.dark }}
+        customSquareStyles={customSquareStyles}
+        onPieceDrop={handlePieceDrop}
+        onSquareClick={handleSquareClick}
+        animationDuration={180}
+      />
+
+      {pendingPromo && (
+        <div
+          role="dialog"
+          aria-label="Choose promotion piece"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: 'rgba(0,0,0,0.65)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 20,
+          }}
+        >
+          <div
+            className="card"
+            style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}
+          >
+            {PROMO_PIECES.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                className="btn btn-secondary"
+                aria-label={`Promote to ${p.label}`}
+                style={{ fontSize: '1.6rem', padding: '0.5rem 0.75rem' }}
+                onClick={() => handlePromoPick(p.key)}
+              >
+                {turn === 'w' ? p.w : p.b}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPendingPromo(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

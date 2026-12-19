@@ -1,0 +1,243 @@
+import { useEffect, useState } from 'react';
+import { GameBoard } from '../components/chess/GameBoard.jsx';
+import { GameClock } from '../components/chess/GameClock.jsx';
+import { GameOverModal } from '../components/chess/GameOverModal.jsx';
+import { MoveList } from '../components/chess/MoveList.jsx';
+import { PlayerCard } from '../components/chess/PlayerCard.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useChessGame } from '../hooks/useChessGame.js';
+import { playChessSound } from '../utils/chessSounds.js';
+
+const DEMO_START_MS = 5 * 60 * 1000;
+
+export function LocalPlayPage() {
+  const { preferences } = useAuth();
+  const game = useChessGame();
+  const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
+
+  const [whiteTimeMs, setWhiteTimeMs] = useState(DEMO_START_MS);
+  const [blackTimeMs, setBlackTimeMs] = useState(DEMO_START_MS);
+  const [timeoutResult, setTimeoutResult] = useState(null);
+  const [modalDismissed, setModalDismissed] = useState(false);
+
+  const [fenInput, setFenInput] = useState('');
+  const [fenError, setFenError] = useState('');
+  const [copyMsg, setCopyMsg] = useState('');
+
+  const effectiveGameOver = timeoutResult || game.gameOver;
+  const clockRunning = game.history.length > 0 && !effectiveGameOver;
+
+  useEffect(() => {
+    if (!clockRunning) return undefined;
+    let last = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      const delta = now - last;
+      last = now;
+      if (game.turn === 'w') {
+        setWhiteTimeMs((prev) => {
+          const next = Math.max(0, prev - delta);
+          if (next === 0) {
+            setTimeoutResult({ result: '0-1', reason: 'timeout' });
+            playChessSound('end', soundEnabled);
+          }
+          return next;
+        });
+      } else {
+        setBlackTimeMs((prev) => {
+          const next = Math.max(0, prev - delta);
+          if (next === 0) {
+            setTimeoutResult({ result: '1-0', reason: 'timeout' });
+            playChessSound('end', soundEnabled);
+          }
+          return next;
+        });
+      }
+    }, 100);
+    return () => clearInterval(id);
+  }, [clockRunning, game.turn, soundEnabled]);
+
+  const handleMove = (from, to, promotion) => {
+    if (effectiveGameOver || !game.isLiveView) return false;
+    const res = game.makeMove(from, to, promotion);
+    if (!res.ok) return false;
+
+    if (res.snapshot.gameOver) {
+      playChessSound('end', soundEnabled);
+      setModalDismissed(false);
+    } else if (res.snapshot.isCheck) {
+      playChessSound('check', soundEnabled);
+    } else if (res.move.captured) {
+      playChessSound('capture', soundEnabled);
+    } else {
+      playChessSound('move', soundEnabled);
+    }
+    return true;
+  };
+
+  const handleNewGame = () => {
+    game.reset();
+    setWhiteTimeMs(DEMO_START_MS);
+    setBlackTimeMs(DEMO_START_MS);
+    setTimeoutResult(null);
+    setModalDismissed(false);
+    setFenError('');
+  };
+
+  const handleLoadFen = (e) => {
+    e.preventDefault();
+    setFenError('');
+    const res = game.loadFen(fenInput.trim());
+    if (!res.ok) {
+      setFenError(res.error || 'Invalid FEN string.');
+      return;
+    }
+    setTimeoutResult(null);
+    setModalDismissed(false);
+  };
+
+  const handleCopyPgn = async () => {
+    try {
+      await navigator.clipboard.writeText(game.pgn || '');
+      setCopyMsg('PGN copied!');
+      setTimeout(() => setCopyMsg(''), 2000);
+    } catch {
+      setCopyMsg('Copy failed');
+    }
+  };
+
+  const handleDownloadPgn = () => {
+    const blob = new Blob([game.pgn || ''], { type: 'application/x-chess-pgn' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'chessdb-local-game.pgn';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const topColor = game.orientation === 'white' ? 'b' : 'w';
+  const bottomColor = game.orientation === 'white' ? 'w' : 'b';
+
+  const renderBar = (color) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+      <div style={{ flex: 1 }}>
+        <PlayerCard
+          name={color === 'w' ? 'White (Local)' : 'Black (Local)'}
+          color={color}
+          captured={color === 'w' ? game.capturedByWhite : game.capturedByBlack}
+          materialAdvantage={
+            color === 'w'
+              ? Math.max(0, game.materialDiffWhite)
+              : Math.max(0, -game.materialDiffWhite)
+          }
+          isTurn={!effectiveGameOver && game.turn === color}
+        />
+      </div>
+      <GameClock
+        timeMs={color === 'w' ? whiteTimeMs : blackTimeMs}
+        active={clockRunning && game.turn === color}
+        label={color === 'w' ? 'White clock' : 'Black clock'}
+      />
+    </div>
+  );
+
+  return (
+    <div className="grid" style={{ gap: '1.25rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <h1 style={{ margin: 0 }}>Local Two-Player Board</h1>
+        {!game.isLiveView && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => game.jumpToPly(game.history.length)}
+          >
+            Jump to Live Move
+          </button>
+        )}
+      </div>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(280px, 480px) minmax(260px, 1fr)',
+          gap: '1.25rem',
+          alignItems: 'start',
+        }}
+      >
+        <div className="grid" style={{ gap: '0.65rem' }}>
+          {renderBar(topColor)}
+          <GameBoard
+            fen={game.fen}
+            turn={game.turn}
+            orientation={game.orientation}
+            lastMove={game.lastMove}
+            checkSquare={game.checkSquare}
+            readOnly={Boolean(effectiveGameOver) || !game.isLiveView}
+            preferences={preferences}
+            getLegalTargets={game.getLegalTargets}
+            isPromotionMove={game.isPromotionMove}
+            onMove={handleMove}
+          />
+          {renderBar(bottomColor)}
+        </div>
+
+        <div className="grid" style={{ gap: '1rem' }}>
+          <MoveList
+            history={game.history}
+            viewPly={game.viewPly}
+            onSelectPly={game.jumpToPly}
+          />
+
+          <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <button type="button" className="btn btn-secondary" onClick={game.flip}>
+              Flip Board
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={game.undo}
+              disabled={game.history.length === 0 || Boolean(timeoutResult)}
+            >
+              Undo
+            </button>
+            <button type="button" className="btn btn-primary" onClick={handleNewGame}>
+              New Game
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={handleCopyPgn}>
+              {copyMsg || 'Copy PGN'}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={handleDownloadPgn}>
+              Download PGN
+            </button>
+          </div>
+
+          <form className="card" onSubmit={handleLoadFen}>
+            <div className="form-group" style={{ marginBottom: '0.5rem' }}>
+              <label htmlFor="fen-input">Load FEN</label>
+              <input
+                id="fen-input"
+                type="text"
+                value={fenInput}
+                onChange={(e) => setFenInput(e.target.value)}
+                placeholder="Paste FEN string..."
+              />
+              {fenError && <span className="field-error">{fenError}</span>}
+            </div>
+            <button type="submit" className="btn btn-secondary">
+              Load Position
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {!modalDismissed && (
+        <GameOverModal
+          gameOver={effectiveGameOver}
+          onNewGame={handleNewGame}
+          onClose={() => setModalDismissed(true)}
+        />
+      )}
+    </div>
+  );
+}

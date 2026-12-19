@@ -3,6 +3,7 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { HomePage } from './pages/HomePage.jsx';
+import { LocalPlayPage } from './pages/LocalPlayPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { ProfilePage } from './pages/ProfilePage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
@@ -32,6 +33,7 @@ export function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/play/local" element={<LocalPlayPage />} />
           <Route path="/member/:username" element={<ProfilePage />} />
           <Route path="/" element={<Navigate to="/home" replace />} />
           <Route path="*" element={<Navigate to="/home" replace />} />
