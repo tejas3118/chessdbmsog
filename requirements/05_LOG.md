@@ -1,0 +1,33 @@
+# Inspection Log
+
+- `2026-12-19` | `https://www.chess.com/home` | Home & Shared Chrome (sidebar nav, footer, dashboard widgets, ratings, recent games) — `DONE`
+- `2026-12-19` | `https://www.chess.com/play` | Play Hub (mode selection cards, game history, leaderboard links) — `DONE`
+- `2026-12-19` | `https://www.chess.com/play/online` | Play Online + Custom Challenge (time controls, rated/unrated, color, rating range, link) — `DONE`
+- `2026-12-19` | `https://www.chess.com/play/online/friend` | Play a Friend (username search, friends list with ratings/badges) — `DONE`
+- `2026-12-19` | `https://www.chess.com/variants` | Chess Variants (15 variants with live player counts) — `DONE`
+- `2026-12-19` | `https://www.chess.com/play/computer` | Play Bots + Gameplay Deep-Dive (board, settings, clocks, move times, hints, undo, resign, game over) — `DONE`
+- `2026-12-19` | `https://www.chess.com/puzzles` | Puzzles Hub (preview board, puzzle rating/streak/level stats) — `DONE`
+- `2026-12-19` | `https://www.chess.com/puzzles/rated` | Rated Puzzles (board, coach feedback, timer, hints/solution, rating/XP) — `DONE`
+- `2026-12-19` | `https://www.chess.com/daily` | Daily Puzzle (date nav, theme tag, title, solve count, hint, share) — `DONE`
+- `2026-12-19` | `https://www.chess.com/puzzles/rush` | Puzzle Rush (3min/5min/Survival, 3 strikes, daily limit) — `DONE`
+- `2026-12-19` | `https://www.chess.com/puzzles/battle` | Puzzle Battle (1v1 live puzzle race, season points, rating) — `DONE`
+- `2026-12-19` | `https://www.chess.com/learn` | Learn (skill-tier learning path, units, next lesson) — `DONE`
+- `2026-12-19` | `https://www.chess.com/lessons/all-lessons` | Lesson Library & Lesson Player (filters, instructor, video/challenges) — `DONE`
+- `2026-12-19` | `https://www.chess.com/train` | Train Hub (Courses, Analysis, Insights, Classroom, Endgames, Practice) — `DONE`
+- `2026-12-19` | `https://www.chess.com/analysis` | Analysis Board & Board Editor (PGN/FEN import, Stockfish multi-PV, castling/FEN setup) — `DONE`
+- `2026-12-19` | `https://www.chess.com/analysis/game/live/190101951966/review` | Game Review (accuracy %, eval graph, 11 move classifications, phase stats) — `DONE`
+- `2026-12-19` | `https://www.chess.com/watch` | Watch Hub (ChessTV Twitch embed, TV schedule, featured events, streamers, top leaderboards) — `DONE`
+- `2026-12-19` | `https://www.chess.com/events` | Events Hub & Live Viewer (filters, search, embedded board, tabs) — `DONE`
+- `2026-12-19` | `https://www.chess.com/news` | News Feed & Article Reader (language filter, search, author/date, share bar) — `DONE`
+- `2026-12-19` | `https://www.chess.com/community` | Community Hub (Connect, Players, Content directory) — `DONE`
+- `2026-12-19` | `https://www.chess.com/member/ttigerium` | Member Profile (bio, country, ratings, game history, awards, clubs, activity) — `DONE`
+- `2026-12-19` | `https://www.chess.com/friends` | Friends (search, invite links, message action, friends-only leaderboards) — `DONE`
+- `2026-12-19` | `https://www.chess.com/clubs/home` | Clubs Discovery & Club Detail (events, team matches, admins, gated chat) — `DONE`
+- `2026-12-19` | `https://www.chess.com/forum` | Forums (22 categories, topic list, threaded posts, upvotes, rich editor) — `DONE`
+- `2026-12-19` | `https://www.chess.com/play/online/tournaments` | Tournaments & Directory (Arena, Swiss, Daily, filters, detail metadata) — `DONE`
+- `2026-12-19` | `https://www.chess.com/leaderboard` | Leaderboards (15 categories, Global/Friends/Country filters, W/D/L) — `DONE`
+- `2026-12-19` | `https://www.chess.com/leagues` | Leagues (50-player divisions, 8 tiers, no relegation, trophy points) — `DONE`
+- `2026-12-19` | `https://www.chess.com/membership` | Membership (Gold, Platinum, Diamond, Family tiers, billing cycles, entitlements) — `DONE`
+- `2026-12-19` | `https://www.chess.com/settings` | Settings (10 tabs, password/email/2FA/OAuth/logout-all/close account) — `DONE`
+- `2026-12-19` | `https://www.chess.com/login` & `/register` | Auth (redirected to `/home` in authenticated session — `LOCKED`/`UNVERIFIED`) — `DONE`
+- `2026-12-19` | `https://www.chess.com/support` & `/cheating` | Support Center (11 categories, search) & Fair Play (detection, `(!)` report modal) — `DONE`
