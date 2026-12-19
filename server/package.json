@@ -8,7 +8,12 @@
     "db:seed": "node src/db/seed.js",
     "db:reset": "node src/db/reset.js",
     "db:check": "node src/db/check.js",
+    "db:queries": "node src/db/run_queries.js",
+    "demo:index": "node scripts/demo-index.js",
+    "demo:acid": "node scripts/demo-acid.js",
+    "demo:concurrency": "node scripts/demo-concurrency.js",
     "docs:check-ra": "node src/db/check_ra.js",
+    "docs:check-map": "node scripts/check-map.js",
     "test": "vitest run"
   },
   "dependencies": {

@@ -36,7 +36,8 @@ Serves as a quick-reference index for project reviews and viva preparation.
 | Module 2 | ER design issues | [ER_DIAGRAM.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/ER_DIAGRAM.md) (Entity vs. Attribute & Entity vs. Relationship) |
 | Module 2 | Atomic domain & 1NF, 2NF, 3NF, BCNF | [NORMALIZATION.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/NORMALIZATION.md) (6-table analysis + 4 lossless walkthroughs) |
 | Module 2 | Denormalization advantages | [NORMALIZATION.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/NORMALIZATION.md) (Deliberate Denormalizations table) |
-| Module 3 | Advanced SQL (joins, subqueries, CTEs, window functions) | TODO (phase 3) |
-| Module 3 | Views, triggers, and integrity assertions | TODO (phase 3) |
-| Module 3 | Transactions, ACID, concurrency control & locking | TODO (phase 3) |
-| Module 3 | Indexing & query execution plans (`EXPLAIN QUERY PLAN`) | TODO (phase 3) |
+| Module 3 | Advanced SQL (joins, subqueries, CTEs, window functions) | [SAMPLE_QUERIES.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/SAMPLE_QUERIES.sql) (Q1–Q30: set ops, NULLs, aggregates, nested subqueries, `RANK`, `LAG`, CTEs) |
+| Module 3 | Views, triggers, and integrity assertions | [SAMPLE_QUERIES.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/SAMPLE_QUERIES.sql) (Q24–Q26), [TRIGGERS.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/TRIGGERS.md), [INTEGRITY_DEMOS.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/INTEGRITY_DEMOS.sql) & [integrity.test.js](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/tests/integrity.test.js) |
+| Module 3 | Authorization & DCL (`GRANT`/`REVOKE`) | [AUTHORIZATION.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/AUTHORIZATION.sql) (illustrative roles `app_player`, `app_moderator`, `app_admin` + app-layer note) |
+| Module 3 | Transactions, ACID, concurrency control & locking | [TRANSACTIONS_CONCURRENCY.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/TRANSACTIONS_CONCURRENCY.md) (sections a–g), [demo-acid.js](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/scripts/demo-acid.js), [demo-concurrency.js](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/scripts/demo-concurrency.js) |
+| Module 3 | Indexing & query execution plans (`EXPLAIN QUERY PLAN`) | [001_core.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/src/db/migrations/001_core.sql) (indexes) & [demo-index.js](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/scripts/demo-index.js) (100k-row before/after benchmark) |
