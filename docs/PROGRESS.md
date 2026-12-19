@@ -5,7 +5,7 @@
 - [x] 2. Seeds + Module 1/2 docs
 - [x] 3. Module 3 SQL + transactions docs
 - [x] 4. Backend auth
-- [ ] 5. Frontend shell
+- [x] 5. Frontend shell
 - [ ] 6. Chessboard
 - [ ] 7. Multiplayer server
 - [ ] 8. Multiplayer client
