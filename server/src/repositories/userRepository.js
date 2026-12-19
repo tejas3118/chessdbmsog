@@ -175,5 +175,116 @@ export function createUserRepository(db) {
     incrementProfileViews(userId) {
       db.prepare(`UPDATE users SET profile_views = profile_views + 1 WHERE id = ?`).run(userId);
     },
+
+    getRatingHistory(userId, category = null) {
+      if (category) {
+        return db
+          .prepare(
+            `SELECT id, category, rating_before, rating_after, game_id, recorded_at
+             FROM rating_history
+             WHERE user_id = ? AND category = ?
+             ORDER BY id ASC`
+          )
+          .all(userId, category);
+      }
+      return db
+        .prepare(
+          `SELECT id, category, rating_before, rating_after, game_id, recorded_at
+           FROM rating_history
+           WHERE user_id = ?
+           ORDER BY id ASC`
+        )
+        .all(userId);
+    },
+
+    getDetailedStats(userId) {
+      const byTimeClass = this.getStats(userId);
+
+      // Gaps-and-islands SQL for current and longest win streaks
+      const streaks = db
+        .prepare(
+          `WITH UserGames AS (
+             SELECT
+               g.id,
+               g.started_at,
+               CASE
+                 WHEN (g.white_user_id = ? AND g.result = '1-0')
+                   OR (g.black_user_id = ? AND g.result = '0-1')
+                 THEN 1 ELSE 0
+               END AS is_win,
+               ROW_NUMBER() OVER (ORDER BY g.started_at ASC, g.id ASC) AS rn
+             FROM games g
+             WHERE g.status = 'finished'
+               AND (g.white_user_id = ? OR g.black_user_id = ?)
+           ),
+           WinIslands AS (
+             SELECT
+               rn,
+               rn - ROW_NUMBER() OVER (ORDER BY rn ASC) AS grp
+             FROM UserGames
+             WHERE is_win = 1
+           ),
+           IslandSizes AS (
+             SELECT grp, COUNT(*) AS streak_len, MAX(rn) AS end_rn
+             FROM WinIslands
+             GROUP BY grp
+           ),
+           MaxRn AS (
+             SELECT COALESCE(MAX(rn), 0) AS total_rn FROM UserGames
+           )
+           SELECT
+             COALESCE((SELECT MAX(streak_len) FROM IslandSizes), 0) AS longest_win_streak,
+             COALESCE((
+               SELECT streak_len
+               FROM IslandSizes, MaxRn
+               WHERE end_rn = total_rn
+             ), 0) AS current_win_streak`
+        )
+        .get(userId, userId, userId, userId);
+
+      const lengthRow = db
+        .prepare(
+          `SELECT ROUND(COALESCE(AVG(ply_cnt), 0), 1) AS avg_plies
+           FROM (
+             SELECT g.id, COUNT(m.ply) AS ply_cnt
+             FROM games g
+             LEFT JOIN moves m ON m.game_id = g.id
+             WHERE g.status = 'finished'
+               AND (g.white_user_id = ? OR g.black_user_id = ?)
+             GROUP BY g.id
+           )`
+        )
+        .get(userId, userId);
+
+      const topOpening = db
+        .prepare(
+          `SELECT pattern, COUNT(*) AS games_count
+           FROM (
+             SELECT
+               g.id,
+               MAX(CASE WHEN m.ply = 1 THEN m.san END) || ' ' ||
+               COALESCE(MAX(CASE WHEN m.ply = 2 THEN m.san END), '') || ' ' ||
+               COALESCE(MAX(CASE WHEN m.ply = 3 THEN m.san END), '') AS pattern
+             FROM games g
+             JOIN moves m ON m.game_id = g.id AND m.ply IN (1, 2, 3)
+             WHERE g.status = 'finished'
+               AND (g.white_user_id = ? OR g.black_user_id = ?)
+             GROUP BY g.id
+             HAVING MAX(CASE WHEN m.ply = 1 THEN m.san END) IS NOT NULL
+           )
+           GROUP BY pattern
+           ORDER BY games_count DESC, pattern ASC
+           LIMIT 1`
+        )
+        .get(userId, userId);
+
+      return {
+        byTimeClass,
+        currentWinStreak: streaks?.current_win_streak ?? 0,
+        longestWinStreak: streaks?.longest_win_streak ?? 0,
+        avgPlies: lengthRow?.avg_plies ?? 0,
+        topThreePlies: topOpening ? { pattern: topOpening.pattern.trim(), count: topOpening.games_count } : null,
+      };
+    },
   };
 }

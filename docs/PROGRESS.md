@@ -9,7 +9,7 @@
 - [x] 6. Chessboard
 - [x] 7. Multiplayer server
 - [x] 8. Multiplayer client
-- [ ] 9. Archive / leaderboard
+- [x] 9. Archive / leaderboard
 - [ ] 10. Friends / notifications
 - [ ] 11. Puzzles
 - [ ] 12. Clubs

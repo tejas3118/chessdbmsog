@@ -267,5 +267,98 @@ export function createGameRepository(db) {
         moves: moveStmt.all(g.id),
       }));
     },
+
+    findArchive({ userId, timeClass = null, resultFilter = null, opponent = null, cursorStartedAt = null, cursorId = null, limit = 20 }) {
+      const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
+      const conditions = [
+        `g.status = 'finished'`,
+        `(g.white_user_id = ? OR g.black_user_id = ?)`,
+      ];
+      const params = [userId, userId];
+
+      if (timeClass) {
+        conditions.push(`tc.time_class = ?`);
+        params.push(timeClass);
+      }
+
+      if (resultFilter === 'win') {
+        conditions.push(
+          `((g.white_user_id = ? AND g.result = '1-0') OR (g.black_user_id = ? AND g.result = '0-1'))`
+        );
+        params.push(userId, userId);
+      } else if (resultFilter === 'loss') {
+        conditions.push(
+          `((g.white_user_id = ? AND g.result = '0-1') OR (g.black_user_id = ? AND g.result = '1-0'))`
+        );
+        params.push(userId, userId);
+      } else if (resultFilter === 'draw') {
+        conditions.push(`g.result = '1/2-1/2'`);
+      }
+
+      if (opponent) {
+        conditions.push(
+          `(
+            (g.bot_id IS NOT NULL AND LOWER(b.name) LIKE LOWER(?))
+            OR (g.white_user_id = ? AND LOWER(bu.username) LIKE LOWER(?))
+            OR (g.black_user_id = ? AND LOWER(wu.username) LIKE LOWER(?))
+          )`
+        );
+        const like = `%${opponent}%`;
+        params.push(like, userId, like, userId, like);
+      }
+
+      if (cursorStartedAt && cursorId) {
+        conditions.push(`(g.started_at < ? OR (g.started_at = ? AND g.id < ?))`);
+        params.push(cursorStartedAt, cursorStartedAt, Number(cursorId));
+      }
+
+      const sql = `
+        SELECT
+          g.id,
+          g.started_at,
+          g.ended_at,
+          g.is_rated,
+          g.result,
+          g.termination,
+          tc.label AS time_control_label,
+          tc.time_class,
+          CASE WHEN g.white_user_id = ? THEN 'white' ELSE 'black' END AS user_color,
+          CASE
+            WHEN g.result = '1/2-1/2' THEN 'draw'
+            WHEN (g.white_user_id = ? AND g.result = '1-0') OR (g.black_user_id = ? AND g.result = '0-1') THEN 'win'
+            ELSE 'loss'
+          END AS user_result,
+          CASE
+            WHEN g.bot_id IS NOT NULL THEN 'bot'
+            ELSE 'human'
+          END AS opponent_type,
+          CASE
+            WHEN g.bot_id IS NOT NULL THEN b.name
+            WHEN g.white_user_id = ? THEN bu.username
+            ELSE wu.username
+          END AS opponent_name,
+          CASE
+            WHEN g.bot_id IS NOT NULL THEN b.elo
+            ELSE NULL
+          END AS opponent_bot_elo,
+          (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS ply_count
+        FROM games g
+        JOIN time_controls tc ON tc.id = g.time_control_id
+        LEFT JOIN users wu ON wu.id = g.white_user_id
+        LEFT JOIN users bu ON bu.id = g.black_user_id
+        LEFT JOIN bots b ON b.id = g.bot_id
+        WHERE ${conditions.join(' AND ')}
+        ORDER BY g.started_at DESC, g.id DESC
+        LIMIT ?
+      `;
+
+      const rows = db.prepare(sql).all(userId, userId, userId, userId, ...params, safeLimit + 1);
+      const hasMore = rows.length > safeLimit;
+      const items = hasMore ? rows.slice(0, safeLimit) : rows;
+      const last = items[items.length - 1];
+      const nextCursor = hasMore && last ? `${last.started_at}|${last.id}` : null;
+
+      return { items, nextCursor };
+    },
   };
 }

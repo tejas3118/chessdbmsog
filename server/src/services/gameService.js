@@ -705,6 +705,30 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
     handleSocketDisconnect,
     bootRecovery,
     getGame,
+    getArchive({ username, time_class, result, opponent, cursor, limit }) {
+      const target = userRepo.findByUsername(username);
+      if (!target || target.account_status === 'closed') {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+      }
+      let cursorStartedAt = null;
+      let cursorId = null;
+      if (cursor) {
+        const sepIdx = cursor.lastIndexOf('|');
+        if (sepIdx > 0) {
+          cursorStartedAt = cursor.slice(0, sepIdx);
+          cursorId = Number(cursor.slice(sepIdx + 1));
+        }
+      }
+      return gameRepo.findArchive({
+        userId: target.id,
+        timeClass: time_class || null,
+        resultFilter: result || null,
+        opponent: opponent || null,
+        cursorStartedAt,
+        cursorId,
+        limit,
+      });
+    },
     cleanupTimers,
     _activeGames: activeGames,
   };

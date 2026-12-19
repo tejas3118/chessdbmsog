@@ -17,6 +17,7 @@ export function GameOverModal({
   ratingDelta = null,
   onNewGame,
   onRematch = null,
+  onReview = null,
   rematchLabel = 'Rematch',
   onClose,
 }) {
@@ -82,8 +83,13 @@ export function GameOverModal({
           <button type="button" className="btn btn-primary" onClick={onNewGame}>
             New Game
           </button>
-          <button type="button" className="btn btn-secondary" disabled title="Coming in Phase 9">
-            Review (Soon)
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={!onReview}
+            onClick={onReview || undefined}
+          >
+            Review
           </button>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Board

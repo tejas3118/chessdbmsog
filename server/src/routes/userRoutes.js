@@ -132,6 +132,25 @@ export function createUserRoutes({ userService, authMiddleware }) {
     }
   );
 
+  router.get('/:username/rating-history', (req, res, next) => {
+    try {
+      const category = req.query.category ? String(req.query.category) : null;
+      const data = userService.getRatingHistory(req.params.username, category);
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/:username/stats', (req, res, next) => {
+    try {
+      const data = userService.getDetailedStats(req.params.username);
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/:username', authMiddleware.optionalAuth, (req, res, next) => {
     try {
       const data = userService.getPublicProfile(

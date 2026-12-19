@@ -15,6 +15,8 @@ export function Layout() {
   const navItems = [
     { label: 'Home', to: '/home', enabled: true },
     { label: 'Play', to: '/play', enabled: true },
+    { label: 'Archive', to: '/games/archive', enabled: true },
+    { label: 'Leaderboard', to: '/leaderboard', enabled: true },
     { label: 'Puzzles', to: '/puzzles', enabled: false },
     { label: 'Community', to: '/community', enabled: false },
     { label: 'Profile', to: user ? `/member/${user.username}` : '/login', enabled: true },

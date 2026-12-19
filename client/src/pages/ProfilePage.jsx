@@ -1,12 +1,66 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+
+function RatingLineChart({ history }) {
+  if (!history || history.length === 0) {
+    return (
+      <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+        No rating history recorded in this category yet.
+      </p>
+    );
+  }
+
+  const points = [history[0].rating_before, ...history.map((h) => h.rating_after)];
+  const minVal = Math.min(...points) - 20;
+  const maxVal = Math.max(...points) + 20;
+  const span = Math.max(1, maxVal - minVal);
+
+  const w = 520;
+  const h = 140;
+  const pad = 16;
+
+  const coords = points.map((val, idx) => {
+    const x =
+      points.length === 1
+        ? w / 2
+        : pad + (idx / (points.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((val - minVal) / span) * (h - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      style={{ width: '100%', maxWidth: w, height: 'auto', display: 'block' }}
+      role="img"
+      aria-label="Rating progression chart"
+    >
+      <polyline
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="2.5"
+        points={coords.join(' ')}
+      />
+      <text x={pad} y={14} fill="var(--text-muted)" fontSize="11">
+        High: {Math.max(...points)}
+      </text>
+      <text x={pad} y={h - 3} fill="var(--text-muted)" fontSize="11">
+        Low: {Math.min(...points)} · Latest: {points[points.length - 1]}
+      </text>
+    </svg>
+  );
+}
 
 export function ProfilePage() {
   const { username } = useParams();
   const { user: currentUser } = useAuth();
   const [profile, setProfile] = useState(null);
+  const [detailedStats, setDetailedStats] = useState(null);
+  const [recentGames, setRecentGames] = useState([]);
+  const [chartCategory, setChartCategory] = useState('rapid');
+  const [ratingHistory, setRatingHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
@@ -17,17 +71,21 @@ export function ProfilePage() {
     setError('');
     setNotFound(false);
 
-    apiFetch(`/api/users/${encodeURIComponent(username)}`)
-      .then((data) => {
-        if (active) setProfile(data);
+    Promise.all([
+      apiFetch(`/api/users/${encodeURIComponent(username)}`),
+      apiFetch(`/api/users/${encodeURIComponent(username)}/stats`),
+      apiFetch(`/api/games/archive?username=${encodeURIComponent(username)}&limit=5`),
+    ])
+      .then(([profData, statsData, archData]) => {
+        if (!active) return;
+        setProfile(profData);
+        setDetailedStats(statsData);
+        setRecentGames(archData.items || []);
       })
       .catch((err) => {
         if (!active) return;
-        if (err.status === 404) {
-          setNotFound(true);
-        } else {
-          setError(err.message || 'Failed to load profile.');
-        }
+        if (err.status === 404) setNotFound(true);
+        else setError(err.message || 'Failed to load profile.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -37,6 +95,35 @@ export function ProfilePage() {
       active = false;
     };
   }, [username]);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch(
+      `/api/users/${encodeURIComponent(username)}/rating-history?category=${chartCategory}`
+    )
+      .then((data) => {
+        if (active) setRatingHistory(data.history || []);
+      })
+      .catch(() => {
+        if (active) setRatingHistory([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [username, chartCategory]);
+
+  const totals = useMemo(() => {
+    const list = detailedStats?.byTimeClass || [];
+    return list.reduce(
+      (acc, s) => ({
+        wins: acc.wins + s.wins,
+        draws: acc.draws + s.draws,
+        losses: acc.losses + s.losses,
+        total: acc.total + s.total,
+      }),
+      { wins: 0, draws: 0, losses: 0, total: 0 }
+    );
+  }, [detailedStats]);
 
   if (loading) {
     return (
@@ -70,6 +157,9 @@ export function ProfilePage() {
 
   const { user, ratings, stats } = profile;
   const isOwner = currentUser?.username === user.username;
+  const winPct = totals.total ? (totals.wins / totals.total) * 100 : 0;
+  const drawPct = totals.total ? (totals.draws / totals.total) * 100 : 0;
+  const lossPct = totals.total ? (totals.losses / totals.total) * 100 : 0;
 
   return (
     <div className="grid" style={{ gap: '1.5rem' }}>
@@ -119,10 +209,72 @@ export function ProfilePage() {
         </div>
       </section>
 
+      {detailedStats && (
+        <section className="grid grid-4">
+          <div className="card">
+            <div className="stat-label">Current Win Streak</div>
+            <div className="stat-value">{detailedStats.currentWinStreak}</div>
+          </div>
+          <div className="card">
+            <div className="stat-label">Longest Win Streak</div>
+            <div className="stat-value">{detailedStats.longestWinStreak}</div>
+          </div>
+          <div className="card">
+            <div className="stat-label">Avg Game Length</div>
+            <div className="stat-value">{detailedStats.avgPlies} plies</div>
+          </div>
+          <div className="card">
+            <div className="stat-label">Top Opening (3 plies)</div>
+            <div style={{ fontWeight: 700, marginTop: '0.35rem' }}>
+              {detailedStats.topThreePlies
+                ? `${detailedStats.topThreePlies.pattern} (${detailedStats.topThreePlies.count})`
+                : '—'}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Rating History</h2>
+          <div style={{ display: 'flex', gap: '0.35rem' }}>
+            {['bullet', 'blitz', 'rapid'].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={`btn ${chartCategory === cat ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ padding: '0.3rem 0.65rem', textTransform: 'capitalize' }}
+                onClick={() => setChartCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+        <RatingLineChart history={ratingHistory} />
+      </section>
+
       <section className="card">
         <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.1rem' }}>
           Game Stats (W / D / L)
         </h2>
+        {totals.total > 0 && (
+          <div
+            aria-label={`Wins ${totals.wins}, Draws ${totals.draws}, Losses ${totals.losses}`}
+            style={{
+              display: 'flex',
+              height: 12,
+              borderRadius: 999,
+              overflow: 'hidden',
+              marginBottom: '1rem',
+              background: 'var(--bg-surface-2)',
+            }}
+          >
+            <div style={{ width: `${winPct}%`, background: 'var(--accent)' }} />
+            <div style={{ width: `${drawPct}%`, background: 'var(--text-muted)' }} />
+            <div style={{ width: `${lossPct}%`, background: 'var(--danger)' }} />
+          </div>
+        )}
         {stats.length === 0 ? (
           <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
             No completed games yet.
@@ -142,6 +294,44 @@ export function ProfilePage() {
                 <div style={{ fontWeight: 700, marginTop: '0.25rem' }}>
                   {s.wins}W / {s.draws}D / {s.losses}L ({s.total} total)
                 </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Recent Games</h2>
+          <Link to={`/games/archive?username=${encodeURIComponent(user.username)}`}>
+            View Full Archive
+          </Link>
+        </div>
+        {recentGames.length === 0 ? (
+          <p style={{ margin: 0, color: 'var(--text-secondary)' }}>No recent games.</p>
+        ) : (
+          <div className="grid" style={{ gap: '0.5rem' }}>
+            {recentGames.map((g) => (
+              <div
+                key={g.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '0.55rem 0.75rem',
+                  background: 'var(--bg-surface-2)',
+                  borderRadius: 'var(--radius)',
+                }}
+              >
+                <span>
+                  <strong style={{ textTransform: 'uppercase', marginRight: '0.5rem' }}>
+                    {g.user_result}
+                  </strong>
+                  vs {g.opponent_name} · {g.time_control_label}
+                </span>
+                <Link to={`/game/${g.id}/replay`} className="btn btn-secondary">
+                  Replay
+                </Link>
               </div>
             ))}
           </div>

@@ -10,10 +10,12 @@ import { createSessionRepository } from './repositories/sessionRepository.js';
 import { createUserRepository } from './repositories/userRepository.js';
 import { createChallengeRepository } from './repositories/challengeRepository.js';
 import { createGameRepository } from './repositories/gameRepository.js';
+import { createLeaderboardRepository } from './repositories/leaderboardRepository.js';
 import { createAuthRoutes } from './routes/authRoutes.js';
 import { createUserRoutes } from './routes/userRoutes.js';
 import { createChallengeRoutes } from './routes/challengeRoutes.js';
 import { createGameRoutes } from './routes/gameRoutes.js';
+import { createLeaderboardRoutes } from './routes/leaderboardRoutes.js';
 import { createAuthService } from './services/authService.js';
 import { createUserService } from './services/userService.js';
 import { createGameService } from './services/gameService.js';
@@ -48,6 +50,7 @@ export function createApp({ db, enableRateLimit = true } = {}) {
   const sessionRepo = createSessionRepository(db);
   const challengeRepo = createChallengeRepository(db);
   const gameRepo = createGameRepository(db);
+  const leaderboardRepo = createLeaderboardRepository(db);
 
   const authService = createAuthService({ db, userRepo, sessionRepo });
   const userService = createUserService({ db, userRepo, sessionRepo });
@@ -94,6 +97,10 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     createChallengeRoutes({ challengeService, authMiddleware })
   );
   app.use('/api/games', createGameRoutes({ gameService, authMiddleware }));
+  app.use(
+    '/api/leaderboard',
+    createLeaderboardRoutes({ leaderboardRepo, authMiddleware })
+  );
 
   app.locals.services = {
     authService,
@@ -103,6 +110,7 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     gameRepo,
     challengeRepo,
     userRepo,
+    leaderboardRepo,
   };
 
   app.use((_req, _res, next) => {

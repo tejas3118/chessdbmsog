@@ -98,5 +98,22 @@ export function createUserService({ db, userRepo, sessionRepo }) {
       const stats = userRepo.getStats(user.id);
       return { user, ratings, stats };
     },
+
+    getRatingHistory(username, category = null) {
+      const user = userRepo.findByUsername(username);
+      if (!user || user.account_status === 'closed') {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+      }
+      const history = userRepo.getRatingHistory(user.id, category);
+      return { history };
+    },
+
+    getDetailedStats(username) {
+      const user = userRepo.findByUsername(username);
+      if (!user || user.account_status === 'closed') {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+      }
+      return userRepo.getDetailedStats(user.id);
+    },
   };
 }
