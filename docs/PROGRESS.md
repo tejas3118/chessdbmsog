@@ -4,7 +4,7 @@
 - [x] 1. Schema
 - [x] 2. Seeds + Module 1/2 docs
 - [x] 3. Module 3 SQL + transactions docs
-- [ ] 4. Backend auth
+- [x] 4. Backend auth
 - [ ] 5. Frontend shell
 - [ ] 6. Chessboard
 - [ ] 7. Multiplayer server
