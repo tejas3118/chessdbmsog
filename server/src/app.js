@@ -8,10 +8,16 @@ import { createAuthMiddleware } from './middleware/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createSessionRepository } from './repositories/sessionRepository.js';
 import { createUserRepository } from './repositories/userRepository.js';
+import { createChallengeRepository } from './repositories/challengeRepository.js';
+import { createGameRepository } from './repositories/gameRepository.js';
 import { createAuthRoutes } from './routes/authRoutes.js';
 import { createUserRoutes } from './routes/userRoutes.js';
+import { createChallengeRoutes } from './routes/challengeRoutes.js';
+import { createGameRoutes } from './routes/gameRoutes.js';
 import { createAuthService } from './services/authService.js';
 import { createUserService } from './services/userService.js';
+import { createGameService } from './services/gameService.js';
+import { createChallengeService } from './services/challengeService.js';
 import { AppError } from './utils/errors.js';
 
 export function createApp({ db, enableRateLimit = true } = {}) {
@@ -40,8 +46,13 @@ export function createApp({ db, enableRateLimit = true } = {}) {
 
   const userRepo = createUserRepository(db);
   const sessionRepo = createSessionRepository(db);
+  const challengeRepo = createChallengeRepository(db);
+  const gameRepo = createGameRepository(db);
+
   const authService = createAuthService({ db, userRepo, sessionRepo });
   const userService = createUserService({ db, userRepo, sessionRepo });
+  const gameService = createGameService({ gameRepo, challengeRepo, userRepo });
+  const challengeService = createChallengeService({ challengeRepo, gameService });
   const authMiddleware = createAuthMiddleware(authService);
 
   const authLimiter = enableRateLimit
@@ -78,6 +89,21 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     createAuthRoutes({ authService, authMiddleware, authLimiter })
   );
   app.use('/api/users', createUserRoutes({ userService, authMiddleware }));
+  app.use(
+    '/api/challenges',
+    createChallengeRoutes({ challengeService, authMiddleware })
+  );
+  app.use('/api/games', createGameRoutes({ gameService, authMiddleware }));
+
+  app.locals.services = {
+    authService,
+    userService,
+    gameService,
+    challengeService,
+    gameRepo,
+    challengeRepo,
+    userRepo,
+  };
 
   app.use((_req, _res, next) => {
     next(new AppError(404, 'NOT_FOUND', 'Route not found.'));

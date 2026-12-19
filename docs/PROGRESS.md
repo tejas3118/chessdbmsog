@@ -7,7 +7,7 @@
 - [x] 4. Backend auth
 - [x] 5. Frontend shell
 - [x] 6. Chessboard
-- [ ] 7. Multiplayer server
+- [x] 7. Multiplayer server
 - [ ] 8. Multiplayer client
 - [ ] 9. Archive / leaderboard
 - [ ] 10. Friends / notifications

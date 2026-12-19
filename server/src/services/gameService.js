@@ -1,0 +1,637 @@
+import { Chess } from 'chess.js';
+import { AppError } from '../utils/errors.js';
+import { calculateElo } from '../utils/elo.js';
+
+const ABORT_TIMEOUT_MS = 30_000;
+const ABANDON_TIMEOUT_MS = 60_000;
+
+function hasInsufficientMatingMaterial(chess, color) {
+  const board = chess.board();
+  const pieces = [];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const sq = board[r][c];
+      if (sq && sq.color === color && sq.type !== 'k') {
+        pieces.push(sq.type);
+      }
+    }
+  }
+  if (pieces.length === 0) return true;
+  if (pieces.length === 1 && (pieces[0] === 'n' || pieces[0] === 'b')) return true;
+  return false;
+}
+
+function detectAutoEnding(chess) {
+  if (chess.isCheckmate()) {
+    return {
+      result: chess.turn() === 'w' ? '0-1' : '1-0',
+      termination: 'checkmate',
+    };
+  }
+  if (chess.isStalemate()) {
+    return { result: '1/2-1/2', termination: 'stalemate' };
+  }
+  if (chess.isThreefoldRepetition()) {
+    return { result: '1/2-1/2', termination: 'threefold_repetition' };
+  }
+  if (chess.isInsufficientMaterial()) {
+    return { result: '1/2-1/2', termination: 'insufficient_material' };
+  }
+  if (chess.isDraw()) {
+    return { result: '1/2-1/2', termination: 'fifty_move' };
+  }
+  return null;
+}
+
+export function createGameService({ gameRepo, challengeRepo, userRepo, io = null }) {
+  const activeGames = new Map();
+  const finishedRecent = new Map(); // gameId -> { whiteUserId, blackUserId, timeControl, isRated, rematchOffers: Set }
+  const quickQueue = [];
+  let ioRef = io;
+
+  function setIo(nextIo) {
+    ioRef = nextIo;
+  }
+
+  function emitToPlayers(game, event, payload) {
+    if (!ioRef) return;
+    ioRef.to(`user:${game.whiteUserId}`).to(`user:${game.blackUserId}`).emit(event, payload);
+  }
+
+  function clearGameTimers(game) {
+    if (game.timers.abortTimer) {
+      clearTimeout(game.timers.abortTimer);
+      game.timers.abortTimer = null;
+    }
+    if (game.timers.timeoutTimer) {
+      clearTimeout(game.timers.timeoutTimer);
+      game.timers.timeoutTimer = null;
+    }
+    for (const c of ['w', 'b']) {
+      if (game.timers.disconnectTimers[c]) {
+        clearTimeout(game.timers.disconnectTimers[c]);
+        game.timers.disconnectTimers[c] = null;
+      }
+    }
+  }
+
+  function buildGameStatePayload(game) {
+    const history = game.chess.history({ verbose: true }).map((m, idx) => ({
+      ply: idx + 1,
+      san: m.san,
+      uci: `${m.from}${m.to}${m.promotion || ''}`,
+    }));
+    return {
+      gameId: game.id,
+      fen: game.chess.fen(),
+      turn: game.chess.turn(),
+      moves: history,
+      clocks: { ...game.clocks },
+      whiteUserId: game.whiteUserId,
+      blackUserId: game.blackUserId,
+      timeControl: game.timeControl,
+      isRated: game.isRated,
+      drawOfferBy: game.drawOfferBy,
+      server_time: Date.now(),
+    };
+  }
+
+  function scheduleAbortTimer(game) {
+    if (game.timers.abortTimer) clearTimeout(game.timers.abortTimer);
+    game.timers.abortTimer = setTimeout(() => {
+      abortInternal(game.id);
+    }, ABORT_TIMEOUT_MS);
+  }
+
+  function scheduleTimeoutTimer(game) {
+    if (game.timers.timeoutTimer) clearTimeout(game.timers.timeoutTimer);
+    const turn = game.chess.turn();
+    const remaining = Math.max(0, game.clocks[turn]);
+    game.timers.timeoutTimer = setTimeout(() => {
+      const active = activeGames.get(game.id);
+      if (!active) return;
+      const flaggedColor = active.chess.turn();
+      const oppColor = flaggedColor === 'w' ? 'b' : 'w';
+      active.clocks[flaggedColor] = 0;
+
+      if (hasInsufficientMatingMaterial(active.chess, oppColor)) {
+        finishGame(active.id, {
+          result: '1/2-1/2',
+          termination: 'insufficient_material',
+        });
+      } else {
+        finishGame(active.id, {
+          result: flaggedColor === 'w' ? '0-1' : '1-0',
+          termination: 'timeout',
+        });
+      }
+    }, remaining);
+  }
+
+  function abortInternal(gameId) {
+    const game = activeGames.get(Number(gameId));
+    if (!game) return null;
+    clearGameTimers(game);
+    activeGames.delete(game.id);
+    gameRepo.abortGame(game.id);
+    emitToPlayers(game, 'game:over', {
+      gameId: game.id,
+      status: 'aborted',
+      result: null,
+      termination: 'aborted',
+      ratingChanges: null,
+    });
+    return { gameId: game.id, status: 'aborted' };
+  }
+
+  function finishGame(gameId, { result, termination, beforeRatingUpdateHook = null }) {
+    const game = activeGames.get(Number(gameId));
+    if (!game || game.finishing) return null;
+    game.finishing = true;
+    clearGameTimers(game);
+
+    const res = gameRepo.finishGameTransaction({
+      gameId: game.id,
+      result,
+      termination,
+      isRated: game.isRated,
+      category: game.timeControl.time_class,
+      whiteUserId: game.whiteUserId,
+      blackUserId: game.blackUserId,
+      calculateElo,
+      beforeRatingUpdateHook,
+    });
+
+    activeGames.delete(game.id);
+    finishedRecent.set(game.id, {
+      whiteUserId: game.whiteUserId,
+      blackUserId: game.blackUserId,
+      timeControl: game.timeControl,
+      isRated: game.isRated,
+      rematchOffers: new Set(),
+    });
+
+    emitToPlayers(game, 'game:over', {
+      gameId: game.id,
+      status: 'finished',
+      result,
+      termination,
+      ratingChanges: res?.ratingChanges || null,
+    });
+
+    return {
+      gameId: game.id,
+      status: 'finished',
+      result,
+      termination,
+      ratingChanges: res?.ratingChanges || null,
+    };
+  }
+
+  function assertNotInActiveGame(userId) {
+    if (gameRepo.findActiveGameForUser(userId)) {
+      throw new AppError(
+        409,
+        'ALREADY_IN_GAME',
+        'You already have an active game.'
+      );
+    }
+  }
+
+  function startNewGame({ whiteUserId, blackUserId, timeControl, isRated }) {
+    const chess = new Chess();
+    const baseMs = timeControl.base_seconds * 1000;
+    const row = gameRepo.createGame({
+      whiteUserId,
+      blackUserId,
+      timeControlId: timeControl.id,
+      isRated,
+      initialFen: chess.fen(),
+      whiteTimeMs: baseMs,
+      blackTimeMs: baseMs,
+    });
+
+    const game = {
+      id: row.id,
+      chess,
+      whiteUserId,
+      blackUserId,
+      timeControl,
+      isRated: Boolean(isRated),
+      clocks: { w: baseMs, b: baseMs },
+      lastMoveAt: Date.now(),
+      drawOfferBy: null,
+      finishing: false,
+      timers: {
+        abortTimer: null,
+        timeoutTimer: null,
+        disconnectTimers: { w: null, b: null },
+      },
+    };
+
+    activeGames.set(game.id, game);
+    scheduleAbortTimer(game);
+
+    // Remove both players from quickQueue if queued
+    for (let i = quickQueue.length - 1; i >= 0; i--) {
+      if (quickQueue[i].userId === whiteUserId || quickQueue[i].userId === blackUserId) {
+        quickQueue.splice(i, 1);
+      }
+    }
+
+    const startPayload = buildGameStatePayload(game);
+    emitToPlayers(game, 'game:start', startPayload);
+    return startPayload;
+  }
+
+  function resolveTimeControl({ time_control_id, base, increment }) {
+    if (time_control_id) {
+      const tc = challengeRepo.findTimeControlById(time_control_id);
+      if (!tc) throw new AppError(404, 'TIME_CONTROL_NOT_FOUND', 'Time control not found.');
+      return tc;
+    }
+    if (base != null && increment != null) {
+      return challengeRepo.findOrCreateTimeControl({
+        baseSeconds: Number(base),
+        incrementSeconds: Number(increment),
+      });
+    }
+    throw new AppError(400, 'INVALID_TIME_CONTROL', 'Provide time_control_id or base+increment.');
+  }
+
+  function joinQueue({ userId, time_control_id, base, increment, is_rated = true }) {
+    assertNotInActiveGame(userId);
+    const user = userRepo.findById(userId);
+    if (!user || user.account_status !== 'active') {
+      throw new AppError(403, 'ACCOUNT_INACTIVE', 'Account cannot queue.');
+    }
+
+    const tc = resolveTimeControl({ time_control_id, base, increment });
+    const ratings = userRepo.getRatings(userId);
+    const ratingRow = ratings.find((r) => r.category === tc.time_class);
+    const myRating = ratingRow ? ratingRow.rating : 1200;
+
+    // Remove any existing queue entry for this user
+    const existingIdx = quickQueue.findIndex((q) => q.userId === userId);
+    if (existingIdx !== -1) quickQueue.splice(existingIdx, 1);
+
+    const now = Date.now();
+    // Try to match with an existing queued player
+    for (let i = 0; i < quickQueue.length; i++) {
+      const opp = quickQueue[i];
+      if (opp.userId === userId) continue;
+      if (opp.timeControl.id !== tc.id || opp.isRated !== Boolean(is_rated)) continue;
+
+      const oppUser = userRepo.findById(opp.userId);
+      if (!oppUser || oppUser.account_status !== 'active') continue;
+      if (gameRepo.findActiveGameForUser(opp.userId)) continue;
+
+      const waitSec = (now - opp.joinedAt) / 1000;
+      const maxDiff = 100 + Math.floor(waitSec / 5) * 100;
+      if (Math.abs(opp.rating - myRating) <= maxDiff) {
+        quickQueue.splice(i, 1);
+        const whiteFirst = Math.random() < 0.5;
+        const game = startNewGame({
+          whiteUserId: whiteFirst ? userId : opp.userId,
+          blackUserId: whiteFirst ? opp.userId : userId,
+          timeControl: tc,
+          isRated: Boolean(is_rated),
+        });
+        return { matched: true, game };
+      }
+    }
+
+    quickQueue.push({
+      userId,
+      rating: myRating,
+      timeControl: tc,
+      isRated: Boolean(is_rated),
+      joinedAt: now,
+    });
+    return { matched: false, queued: true };
+  }
+
+  function leaveQueue(userId) {
+    const idx = quickQueue.findIndex((q) => q.userId === userId);
+    if (idx !== -1) quickQueue.splice(idx, 1);
+  }
+
+  function makeMove({ gameId, userId, from, to, promotion }) {
+    const game = activeGames.get(Number(gameId));
+    if (!game) {
+      throw new AppError(404, 'GAME_NOT_FOUND', 'Active game not found.');
+    }
+
+    const playerColor =
+      game.whiteUserId === userId ? 'w' : game.blackUserId === userId ? 'b' : null;
+    if (!playerColor) {
+      throw new AppError(403, 'NOT_PARTICIPANT', 'You are not a player in this game.');
+    }
+    if (game.chess.turn() !== playerColor) {
+      throw new AppError(400, 'NOT_YOUR_TURN', 'It is not your turn.');
+    }
+
+    const now = Date.now();
+    const elapsed = Math.max(0, now - game.lastMoveAt);
+    const currentPlyCount = game.chess.history().length;
+
+    // Clocks run only after both sides have moved once (ply >= 2 completed -> 3rd ply+)
+    if (currentPlyCount >= 2) {
+      const remaining = game.clocks[playerColor] - elapsed;
+      if (remaining <= 0) {
+        game.clocks[playerColor] = 0;
+        const oppColor = playerColor === 'w' ? 'b' : 'w';
+        if (hasInsufficientMatingMaterial(game.chess, oppColor)) {
+          return finishGame(game.id, {
+            result: '1/2-1/2',
+            termination: 'insufficient_material',
+          });
+        }
+        return finishGame(game.id, {
+          result: playerColor === 'w' ? '0-1' : '1-0',
+          termination: 'timeout',
+        });
+      }
+      game.clocks[playerColor] = remaining + game.timeControl.increment_seconds * 1000;
+    }
+
+    let move;
+    try {
+      move = game.chess.move({ from, to, promotion });
+    } catch {
+      throw new AppError(400, 'ILLEGAL_MOVE', 'Illegal chess move.');
+    }
+
+    const newPly = game.chess.history().length;
+    game.lastMoveAt = now;
+    game.drawOfferBy = null;
+
+    if (newPly === 1) {
+      scheduleAbortTimer(game);
+    } else if (newPly === 2 && game.timers.abortTimer) {
+      clearTimeout(game.timers.abortTimer);
+      game.timers.abortTimer = null;
+    }
+
+    gameRepo.recordMoveAndUpdateGame({
+      gameId: game.id,
+      ply: newPly,
+      san: move.san,
+      uci: `${move.from}${move.to}${move.promotion || ''}`,
+      fenAfter: game.chess.fen(),
+      timeSpentMs: elapsed,
+      pgn: game.chess.pgn(),
+      whiteTimeMs: game.clocks.w,
+      blackTimeMs: game.clocks.b,
+    });
+
+    const movePayload = {
+      gameId: game.id,
+      ply: newPly,
+      san: move.san,
+      uci: `${move.from}${move.to}${move.promotion || ''}`,
+      fen: game.chess.fen(),
+      clocks: { ...game.clocks },
+      server_time: now,
+    };
+    emitToPlayers(game, 'game:move', movePayload);
+    emitToPlayers(game, 'game:state', buildGameStatePayload(game));
+
+    const autoEnd = detectAutoEnding(game.chess);
+    if (autoEnd) {
+      return finishGame(game.id, autoEnd);
+    }
+
+    if (newPly >= 2) {
+      scheduleTimeoutTimer(game);
+    }
+
+    return { move: movePayload, state: buildGameStatePayload(game) };
+  }
+
+  function abortGame({ gameId, userId }) {
+    const game = activeGames.get(Number(gameId));
+    if (!game) throw new AppError(404, 'GAME_NOT_FOUND', 'Active game not found.');
+    if (game.whiteUserId !== userId && game.blackUserId !== userId) {
+      throw new AppError(403, 'NOT_PARTICIPANT', 'You are not a player in this game.');
+    }
+    if (game.chess.history().length >= 2) {
+      throw new AppError(400, 'CANNOT_ABORT', 'Cannot abort after both sides have moved.');
+    }
+    return abortInternal(game.id);
+  }
+
+  function resignGame({ gameId, userId }) {
+    const game = activeGames.get(Number(gameId));
+    if (!game) throw new AppError(404, 'GAME_NOT_FOUND', 'Active game not found.');
+    const playerColor =
+      game.whiteUserId === userId ? 'w' : game.blackUserId === userId ? 'b' : null;
+    if (!playerColor) {
+      throw new AppError(403, 'NOT_PARTICIPANT', 'You are not a player in this game.');
+    }
+    return finishGame(game.id, {
+      result: playerColor === 'w' ? '0-1' : '1-0',
+      termination: 'resignation',
+    });
+  }
+
+  function offerDraw({ gameId, userId }) {
+    const game = activeGames.get(Number(gameId));
+    if (!game) throw new AppError(404, 'GAME_NOT_FOUND', 'Active game not found.');
+    const playerColor =
+      game.whiteUserId === userId ? 'w' : game.blackUserId === userId ? 'b' : null;
+    if (!playerColor) throw new AppError(403, 'NOT_PARTICIPANT', 'Not a player.');
+    game.drawOfferBy = playerColor;
+    const oppId = playerColor === 'w' ? game.blackUserId : game.whiteUserId;
+    if (ioRef) {
+      ioRef.to(`user:${oppId}`).emit('draw:offer', { gameId: game.id, by: playerColor });
+    }
+    return { ok: true };
+  }
+
+  function acceptDraw({ gameId, userId }) {
+    const game = activeGames.get(Number(gameId));
+    if (!game) throw new AppError(404, 'GAME_NOT_FOUND', 'Active game not found.');
+    const playerColor =
+      game.whiteUserId === userId ? 'w' : game.blackUserId === userId ? 'b' : null;
+    if (!playerColor) throw new AppError(403, 'NOT_PARTICIPANT', 'Not a player.');
+    if (!game.drawOfferBy || game.drawOfferBy === playerColor) {
+      throw new AppError(400, 'NO_DRAW_OFFER', 'No pending draw offer from opponent.');
+    }
+    return finishGame(game.id, {
+      result: '1/2-1/2',
+      termination: 'draw_agreement',
+    });
+  }
+
+  function declineDraw({ gameId, userId }) {
+    const game = activeGames.get(Number(gameId));
+    if (!game) throw new AppError(404, 'GAME_NOT_FOUND', 'Active game not found.');
+    const playerColor =
+      game.whiteUserId === userId ? 'w' : game.blackUserId === userId ? 'b' : null;
+    if (!playerColor) throw new AppError(403, 'NOT_PARTICIPANT', 'Not a player.');
+    if (game.drawOfferBy && game.drawOfferBy !== playerColor) {
+      game.drawOfferBy = null;
+      const oppId = playerColor === 'w' ? game.blackUserId : game.whiteUserId;
+      if (ioRef) {
+        ioRef.to(`user:${oppId}`).emit('draw:decline', { gameId: game.id });
+      }
+    }
+    return { ok: true };
+  }
+
+  function offerRematch({ gameId, userId }) {
+    const info = finishedRecent.get(Number(gameId));
+    if (!info) throw new AppError(404, 'GAME_NOT_FOUND', 'Finished game not found.');
+    if (info.whiteUserId !== userId && info.blackUserId !== userId) {
+      throw new AppError(403, 'NOT_PARTICIPANT', 'Not a player.');
+    }
+    info.rematchOffers.add(userId);
+    const oppId = info.whiteUserId === userId ? info.blackUserId : info.whiteUserId;
+    if (ioRef) {
+      ioRef.to(`user:${oppId}`).emit('rematch:offer', { gameId: Number(gameId), byUserId: userId });
+    }
+    return { ok: true };
+  }
+
+  function acceptRematch({ gameId, userId }) {
+    const info = finishedRecent.get(Number(gameId));
+    if (!info) throw new AppError(404, 'GAME_NOT_FOUND', 'Finished game not found.');
+    const oppId = info.whiteUserId === userId ? info.blackUserId : info.whiteUserId;
+    if (!info.rematchOffers.has(oppId)) {
+      throw new AppError(400, 'NO_REMATCH_OFFER', 'No rematch offer from opponent.');
+    }
+    assertNotInActiveGame(userId);
+    assertNotInActiveGame(oppId);
+    finishedRecent.delete(Number(gameId));
+    return startNewGame({
+      whiteUserId: info.blackUserId,
+      blackUserId: info.whiteUserId,
+      timeControl: info.timeControl,
+      isRated: info.isRated,
+    });
+  }
+
+  function handleSocketDisconnect(userId) {
+    leaveQueue(userId);
+    const socketCount = ioRef?.sockets?.adapter?.rooms?.get(`user:${userId}`)?.size || 0;
+    if (socketCount > 0) return;
+
+    for (const game of activeGames.values()) {
+      const color =
+        game.whiteUserId === userId ? 'w' : game.blackUserId === userId ? 'b' : null;
+      if (!color) continue;
+      if (game.timers.disconnectTimers[color]) continue;
+
+      game.timers.disconnectTimers[color] = setTimeout(() => {
+        const active = activeGames.get(game.id);
+        if (!active) return;
+        finishGame(active.id, {
+          result: color === 'w' ? '0-1' : '1-0',
+          termination: 'abandonment',
+        });
+      }, ABANDON_TIMEOUT_MS);
+    }
+  }
+
+  function handleSocketConnect(userId) {
+    for (const game of activeGames.values()) {
+      const color =
+        game.whiteUserId === userId ? 'w' : game.blackUserId === userId ? 'b' : null;
+      if (!color) continue;
+      if (game.timers.disconnectTimers[color]) {
+        clearTimeout(game.timers.disconnectTimers[color]);
+        game.timers.disconnectTimers[color] = null;
+      }
+      if (ioRef) {
+        ioRef.to(`user:${userId}`).emit('game:state', buildGameStatePayload(game));
+      }
+    }
+  }
+
+  function bootRecovery() {
+    const aborted = gameRepo.abortStaleBootGames();
+    const rows = gameRepo.findBootActiveGames();
+    for (const row of rows) {
+      const chess = new Chess(row.initial_fen);
+      for (const m of row.moves) {
+        chess.move(m.san);
+      }
+      const game = {
+        id: row.id,
+        chess,
+        whiteUserId: row.white_user_id,
+        blackUserId: row.black_user_id,
+        timeControl: {
+          id: row.time_control_id,
+          label: row.time_control_label,
+          time_class: row.time_class,
+          base_seconds: row.base_seconds,
+          increment_seconds: row.increment_seconds,
+        },
+        isRated: Boolean(row.is_rated),
+        clocks: { w: row.white_time_ms, b: row.black_time_ms },
+        lastMoveAt: Date.now(),
+        drawOfferBy: null,
+        finishing: false,
+        timers: {
+          abortTimer: null,
+          timeoutTimer: null,
+          disconnectTimers: { w: null, b: null },
+        },
+      };
+      activeGames.set(game.id, game);
+      if (row.moves.length < 2) {
+        scheduleAbortTimer(game);
+      } else {
+        scheduleTimeoutTimer(game);
+      }
+    }
+    return { aborted, restored: rows.length };
+  }
+
+  function getGame(gameId, viewerUserId = null) {
+    const game = gameRepo.findGameWithDetails(Number(gameId));
+    if (!game) throw new AppError(404, 'GAME_NOT_FOUND', 'Game not found.');
+    if (
+      game.status === 'active' &&
+      viewerUserId !== game.white_user_id &&
+      viewerUserId !== game.black_user_id
+    ) {
+      throw new AppError(403, 'FORBIDDEN', 'Active games are private to participants.');
+    }
+    return game;
+  }
+
+  function cleanupTimers() {
+    for (const game of activeGames.values()) {
+      clearGameTimers(game);
+    }
+    activeGames.clear();
+    quickQueue.length = 0;
+  }
+
+  return {
+    setIo,
+    startNewGame,
+    resolveTimeControl,
+    assertNotInActiveGame,
+    joinQueue,
+    leaveQueue,
+    makeMove,
+    abortGame,
+    resignGame,
+    offerDraw,
+    acceptDraw,
+    declineDraw,
+    offerRematch,
+    acceptRematch,
+    finishGame,
+    handleSocketConnect,
+    handleSocketDisconnect,
+    bootRecovery,
+    getGame,
+    cleanupTimers,
+    _activeGames: activeGames,
+  };
+}

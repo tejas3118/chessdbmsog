@@ -1,0 +1,271 @@
+export function createGameRepository(db) {
+  return {
+    findActiveGameForUser(userId) {
+      return db
+        .prepare(
+          `SELECT id FROM games
+           WHERE status = 'active' AND (white_user_id = ? OR black_user_id = ?)
+           LIMIT 1`
+        )
+        .get(userId, userId);
+    },
+
+    createGame({
+      whiteUserId,
+      blackUserId,
+      timeControlId,
+      isRated,
+      initialFen,
+      whiteTimeMs,
+      blackTimeMs,
+    }) {
+      const res = db
+        .prepare(
+          `INSERT INTO games (
+             white_user_id, black_user_id, bot_id, time_control_id, is_rated,
+             status, initial_fen, current_fen, pgn, white_time_ms, black_time_ms
+           )
+           VALUES (?, ?, NULL, ?, ?, 'active', ?, ?, '', ?, ?)`
+        )
+        .run(
+          whiteUserId,
+          blackUserId,
+          timeControlId,
+          isRated ? 1 : 0,
+          initialFen,
+          initialFen,
+          whiteTimeMs,
+          blackTimeMs
+        );
+      return this.findGameRow(Number(res.lastInsertRowid));
+    },
+
+    findGameRow(gameId) {
+      return db.prepare(`SELECT * FROM games WHERE id = ?`).get(gameId);
+    },
+
+    findGameWithDetails(gameId) {
+      const game = db
+        .prepare(
+          `SELECT g.*,
+                  wu.username AS white_username, wu.display_name AS white_display_name,
+                  bu.username AS black_username, bu.display_name AS black_display_name,
+                  tc.label AS time_control_label, tc.time_class, tc.base_seconds, tc.increment_seconds
+           FROM games g
+           LEFT JOIN users wu ON wu.id = g.white_user_id
+           LEFT JOIN users bu ON bu.id = g.black_user_id
+           JOIN time_controls tc ON tc.id = g.time_control_id
+           WHERE g.id = ?`
+        )
+        .get(gameId);
+      if (!game) return null;
+
+      const moves = db
+        .prepare(
+          `SELECT ply, san, uci, fen_after, time_spent_ms, classification, created_at
+           FROM moves
+           WHERE game_id = ?
+           ORDER BY ply ASC`
+        )
+        .all(gameId);
+
+      return { ...game, moves };
+    },
+
+    recordMoveAndUpdateGame({
+      gameId,
+      ply,
+      san,
+      uci,
+      fenAfter,
+      timeSpentMs,
+      pgn,
+      whiteTimeMs,
+      blackTimeMs,
+    }) {
+      const tx = db.transaction(() => {
+        db.prepare(
+          `INSERT INTO moves (game_id, ply, san, uci, fen_after, time_spent_ms)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        ).run(gameId, ply, san, uci, fenAfter, timeSpentMs);
+
+        db.prepare(
+          `UPDATE games
+           SET current_fen = ?,
+               pgn = ?,
+               white_time_ms = ?,
+               black_time_ms = ?,
+               last_move_at = datetime('now'),
+               version = version + 1
+           WHERE id = ? AND status = 'active'`
+        ).run(fenAfter, pgn, whiteTimeMs, blackTimeMs, gameId);
+      });
+      tx();
+    },
+
+    abortGame(gameId) {
+      db.prepare(
+        `UPDATE games
+         SET status = 'aborted',
+             result = NULL,
+             termination = 'aborted',
+             ended_at = datetime('now'),
+             version = version + 1
+         WHERE id = ? AND status = 'active'`
+      ).run(gameId);
+    },
+
+    finishGameTransaction({
+      gameId,
+      result,
+      termination,
+      isRated,
+      category,
+      whiteUserId,
+      blackUserId,
+      calculateElo,
+      beforeRatingUpdateHook = null,
+    }) {
+      const maxAttempts = 5;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const getRating = db.prepare(
+            `SELECT user_id, rating, version FROM ratings WHERE user_id = ? AND category = ?`
+          );
+          const rW = isRated && whiteUserId ? getRating.get(whiteUserId, category) : null;
+          const rB = isRated && blackUserId ? getRating.get(blackUserId, category) : null;
+
+          if (beforeRatingUpdateHook) {
+            beforeRatingUpdateHook(attempt);
+          }
+
+          const tx = db.transaction(() => {
+            const updatedGame = db
+              .prepare(
+                `UPDATE games
+                 SET status = 'finished',
+                     result = ?,
+                     termination = ?,
+                     ended_at = datetime('now'),
+                     version = version + 1
+                 WHERE id = ? AND status = 'active'`
+              )
+              .run(result, termination, gameId);
+
+            if (updatedGame.changes === 0) {
+              return { alreadyFinished: true };
+            }
+
+            if (!isRated || !whiteUserId || !blackUserId) {
+              return { alreadyFinished: false, ratingChanges: null };
+            }
+
+            const { whiteAfter, blackAfter } = calculateElo({
+              whiteRating: rW.rating,
+              blackRating: rB.rating,
+              result,
+            });
+
+            // Deadlock avoidance: always update in ascending user_id order
+            const updates = [
+              {
+                userId: whiteUserId,
+                before: rW.rating,
+                after: whiteAfter,
+                version: rW.version,
+              },
+              {
+                userId: blackUserId,
+                before: rB.rating,
+                after: blackAfter,
+                version: rB.version,
+              },
+            ].sort((a, b) => a.userId - b.userId);
+
+            const updateStmt = db.prepare(
+              `UPDATE ratings
+               SET rating = ?, version = version + 1, updated_at = datetime('now')
+               WHERE user_id = ? AND category = ? AND version = ?`
+            );
+            const histStmt = db.prepare(
+              `INSERT INTO rating_history (user_id, category, rating_before, rating_after, game_id)
+               VALUES (?, ?, ?, ?, ?)`
+            );
+
+            for (const u of updates) {
+              const res = updateStmt.run(u.after, u.userId, category, u.version);
+              if (res.changes === 0) {
+                const err = new Error('STALE_RATING_VERSION');
+                err.code = 'STALE_RATING_VERSION';
+                throw err;
+              }
+            }
+
+            // Always insert 2 rating_history rows (white + black)
+            histStmt.run(whiteUserId, category, rW.rating, whiteAfter, gameId);
+            histStmt.run(blackUserId, category, rB.rating, blackAfter, gameId);
+
+            return {
+              alreadyFinished: false,
+              ratingChanges: {
+                white: { before: rW.rating, after: whiteAfter },
+                black: { before: rB.rating, after: blackAfter },
+              },
+            };
+          });
+
+          return tx.immediate();
+        } catch (err) {
+          if (
+            (err.code === 'SQLITE_BUSY' || err.code === 'STALE_RATING_VERSION') &&
+            attempt < maxAttempts
+          ) {
+            continue;
+          }
+          throw err;
+        }
+      }
+      throw new Error('Failed to finish game after max retries');
+    },
+
+    abortStaleBootGames() {
+      const res = db
+        .prepare(
+          `UPDATE games
+           SET status = 'aborted',
+               result = NULL,
+               termination = 'aborted',
+               ended_at = datetime('now'),
+               version = version + 1
+           WHERE status = 'active'
+             AND last_move_at < datetime('now', '-10 minutes')`
+        )
+        .run();
+      return res.changes;
+    },
+
+    findBootActiveGames() {
+      const games = db
+        .prepare(
+          `SELECT g.*, tc.label AS time_control_label, tc.time_class,
+                  tc.base_seconds, tc.increment_seconds
+           FROM games g
+           JOIN time_controls tc ON tc.id = g.time_control_id
+           WHERE g.status = 'active'`
+        )
+        .all();
+
+      const moveStmt = db.prepare(
+        `SELECT ply, san, uci, fen_after, time_spent_ms
+         FROM moves
+         WHERE game_id = ?
+         ORDER BY ply ASC`
+      );
+
+      return games.map((g) => ({
+        ...g,
+        moves: moveStmt.all(g.id),
+      }));
+    },
+  };
+}
