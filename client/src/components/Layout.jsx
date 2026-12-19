@@ -1,11 +1,56 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useGameSocket } from '../hooks/useGameSocket.js';
+import { NotificationBell } from './social/NotificationBell.jsx';
 
 export function Layout() {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [incomingChallenge, setIncomingChallenge] = useState(null);
   const navigate = useNavigate();
+
+  const socketHandlers = useMemo(
+    () => ({
+      'challenge:received': (data) => {
+        setIncomingChallenge(data);
+      },
+      'game:start': (data) => {
+        setIncomingChallenge(null);
+        navigate(`/game/${data.gameId}`);
+      },
+    }),
+    [navigate]
+  );
+  useGameSocket(user ? socketHandlers : {});
+
+  const handleAcceptChallenge = async () => {
+    if (!incomingChallenge) return;
+    try {
+      const data = await apiFetch(
+        `/api/challenges/${incomingChallenge.challengeId}/accept`,
+        { method: 'POST' }
+      );
+      setIncomingChallenge(null);
+      if (data.game?.gameId) {
+        navigate(`/game/${data.game.gameId}`);
+      }
+    } catch {
+      setIncomingChallenge(null);
+    }
+  };
+
+  const handleDeclineChallenge = async () => {
+    if (!incomingChallenge) return;
+    try {
+      await apiFetch(`/api/challenges/${incomingChallenge.challengeId}/cancel`, {
+        method: 'POST',
+      });
+    } finally {
+      setIncomingChallenge(null);
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -17,8 +62,8 @@ export function Layout() {
     { label: 'Play', to: '/play', enabled: true },
     { label: 'Archive', to: '/games/archive', enabled: true },
     { label: 'Leaderboard', to: '/leaderboard', enabled: true },
+    { label: 'Friends', to: '/friends', enabled: true },
     { label: 'Puzzles', to: '/puzzles', enabled: false },
-    { label: 'Community', to: '/community', enabled: false },
     { label: 'Profile', to: user ? `/member/${user.username}` : '/login', enabled: true },
     { label: 'Settings', to: '/settings', enabled: true },
   ];
@@ -83,6 +128,7 @@ export function Layout() {
           <div className="user-menu">
             {user ? (
               <>
+                <NotificationBell />
                 <Link to={`/member/${user.username}`}>
                   <strong>{user.display_name}</strong> (@{user.username})
                 </Link>
@@ -108,6 +154,33 @@ export function Layout() {
         </header>
 
         <main className="content">
+          {incomingChallenge && (
+            <div
+              className="alert alert-success"
+              role="alert"
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>
+                <strong>@{incomingChallenge.fromUsername}</strong> challenged you to{' '}
+                {incomingChallenge.timeControlLabel} (
+                {incomingChallenge.isRated ? 'Rated' : 'Casual'})
+              </span>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button type="button" className="btn btn-primary" onClick={handleAcceptChallenge}>
+                  Accept
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={handleDeclineChallenge}>
+                  Decline
+                </button>
+              </div>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

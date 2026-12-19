@@ -1,0 +1,168 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { apiFetch } from '../../api/client.js';
+import { useGameSocket } from '../../hooks/useGameSocket.js';
+
+function formatNotificationText(n) {
+  const p = n.payload || {};
+  switch (n.type) {
+    case 'friend_request':
+      return `${p.fromUsername || 'Someone'} sent you a friend request`;
+    case 'friend_accepted':
+      return `${p.username || 'Someone'} accepted your friend request`;
+    case 'challenge_received':
+      return `${p.fromUsername || 'A friend'} challenged you (${p.timeControlLabel || 'Live'})`;
+    case 'message_received':
+      return `New message from ${p.fromUsername || 'a friend'}`;
+    default:
+      return n.type;
+  }
+}
+
+function getNotificationLink(n) {
+  const p = n.payload || {};
+  if (n.type === 'friend_request' || n.type === 'friend_accepted') return '/friends';
+  if (n.type === 'message_received' && p.fromUsername) {
+    return `/friends?chat=${encodeURIComponent(p.fromUsername)}`;
+  }
+  return '/friends';
+}
+
+export function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/notifications');
+      setNotifications(data.notifications || []);
+      setUnreadCount(data.unreadCount || 0);
+    } catch {
+      // ignore if not logged in
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handlers = useMemo(
+    () => ({
+      'notification:new': (data) => {
+        if (data?.notification) {
+          setNotifications((prev) => [data.notification, ...prev].slice(0, 30));
+        }
+        if (typeof data?.unreadCount === 'number') {
+          setUnreadCount(data.unreadCount);
+        } else {
+          setUnreadCount((c) => c + 1);
+        }
+      },
+    }),
+    []
+  );
+  useGameSocket(handlers);
+
+  const handleMarkAllRead = async () => {
+    try {
+      const data = await apiFetch('/api/notifications/read', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setUnreadCount(data.unreadCount ?? 0);
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        aria-label={`Notifications (${unreadCount} unread)`}
+        onClick={() => setOpen((v) => !v)}
+        style={{ position: 'relative', padding: '0.4rem 0.7rem' }}
+      >
+        <span aria-hidden="true">🔔</span>
+        {unreadCount > 0 && (
+          <span
+            style={{
+              marginLeft: '0.35rem',
+              background: 'var(--danger)',
+              color: '#fff',
+              borderRadius: 999,
+              padding: '0.05rem 0.42rem',
+              fontSize: '0.75rem',
+              fontWeight: 800,
+            }}
+          >
+            {unreadCount}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div
+          className="card"
+          role="dialog"
+          aria-label="Notifications"
+          style={{
+            position: 'absolute',
+            right: 0,
+            top: '110%',
+            width: 310,
+            maxHeight: 380,
+            overflowY: 'auto',
+            zIndex: 60,
+            padding: '0.75rem',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+            <strong>Notifications</strong>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: '0.2rem 0.5rem', fontSize: '0.78rem' }}
+              onClick={handleMarkAllRead}
+            >
+              Mark all read
+            </button>
+          </div>
+
+          {notifications.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+              No notifications yet.
+            </p>
+          ) : (
+            <div className="grid" style={{ gap: '0.4rem' }}>
+              {notifications.map((n) => (
+                <Link
+                  key={n.id}
+                  to={getNotificationLink(n)}
+                  onClick={() => setOpen(false)}
+                  style={{
+                    display: 'block',
+                    padding: '0.5rem',
+                    borderRadius: 'var(--radius)',
+                    background: n.is_read ? 'transparent' : 'var(--bg-surface-2)',
+                    color: 'var(--text-primary)',
+                    fontSize: '0.86rem',
+                    textDecoration: 'none',
+                  }}
+                >
+                  <div>{formatNotificationText(n)}</div>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    {n.created_at}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

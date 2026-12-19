@@ -40,8 +40,18 @@ const closeAccountSchema = z.object({
   password: z.string().min(1),
 });
 
-export function createUserRoutes({ userService, authMiddleware }) {
+export function createUserRoutes({ userService, socialService, authMiddleware }) {
   const router = Router();
+
+  router.get('/search', (req, res, next) => {
+    try {
+      const q = req.query.q ? String(req.query.q) : '';
+      const users = socialService ? socialService.searchUsers(q) : [];
+      res.json({ users });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get('/me', authMiddleware.requireAuth, (req, res, next) => {
     try {

@@ -38,6 +38,19 @@ export function createUserRepository(db) {
         .get(username);
     },
 
+    searchByUsernamePrefix(prefix, limit = 10) {
+      return db
+        .prepare(
+          `SELECT id, username, display_name, title, country_code
+           FROM users
+           WHERE account_status = 'active'
+             AND username LIKE ? || '%'
+           ORDER BY username ASC
+           LIMIT ?`
+        )
+        .all(prefix, Math.min(Math.max(Number(limit) || 10, 1), 10));
+    },
+
     existsByUsername(username) {
       return Boolean(
         db.prepare(`SELECT 1 FROM users WHERE username = ?`).get(username)

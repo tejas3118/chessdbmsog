@@ -10,7 +10,7 @@
 - [x] 7. Multiplayer server
 - [x] 8. Multiplayer client
 - [x] 9. Archive / leaderboard
-- [ ] 10. Friends / notifications
+- [x] 10. Friends / notifications
 - [ ] 11. Puzzles
 - [ ] 12. Clubs
 - [ ] 13. Bots + analysis

@@ -10,9 +10,9 @@ runMigrations(db);
 
 const app = createApp({ db });
 const httpServer = http.createServer(app);
-const { authService, gameService } = app.locals.services;
+const { authService, gameService, notificationService } = app.locals.services;
 
-attachSocketServer(httpServer, { authService, gameService });
+attachSocketServer(httpServer, { authService, gameService, notificationService });
 const recovery = gameService.bootRecovery();
 if (recovery.aborted > 0 || recovery.restored > 0) {
   console.log(

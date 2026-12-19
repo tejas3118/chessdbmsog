@@ -131,14 +131,14 @@ export function createChallengeRepository(db) {
       return res.changes > 0;
     },
 
-    markCancelled(id, creatorId) {
+    markCancelled(id, userId) {
       const res = db
         .prepare(
           `UPDATE game_challenges
            SET status = 'cancelled'
-           WHERE id = ? AND creator_id = ? AND status = 'open'`
+           WHERE id = ? AND (creator_id = ? OR target_user_id = ?) AND status = 'open'`
         )
-        .run(id, creatorId);
+        .run(id, userId, userId);
       return res.changes > 0;
     },
   };

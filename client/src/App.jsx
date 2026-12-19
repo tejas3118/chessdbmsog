@@ -3,6 +3,7 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ArchivePage } from './pages/ArchivePage.jsx';
+import { FriendsPage } from './pages/FriendsPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { JoinChallengePage } from './pages/JoinChallengePage.jsx';
 import { LeaderboardPage } from './pages/LeaderboardPage.jsx';
@@ -52,6 +53,14 @@ export function App() {
           <Route path="/game/:id/replay" element={<ReplayPage />} />
           <Route path="/games/archive" element={<ArchivePage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
+          <Route
+            path="/friends"
+            element={
+              <ProtectedRoute>
+                <FriendsPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/join/:token"
             element={

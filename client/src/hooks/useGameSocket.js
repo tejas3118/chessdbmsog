@@ -3,9 +3,10 @@ import { connectSocket, getSocket } from '../api/socket.js';
 
 export function useGameSocket(handlers = {}) {
   useEffect(() => {
-    const socket = connectSocket();
     const entries = Object.entries(handlers).filter(([, fn]) => typeof fn === 'function');
+    if (entries.length === 0) return undefined;
 
+    const socket = connectSocket();
     for (const [event, fn] of entries) {
       socket.on(event, fn);
     }

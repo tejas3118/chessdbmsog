@@ -1,7 +1,13 @@
 import crypto from 'node:crypto';
 import { AppError } from '../utils/errors.js';
 
-export function createChallengeService({ challengeRepo, gameService }) {
+export function createChallengeService({
+  challengeRepo,
+  gameService,
+  friendshipRepo = null,
+  userRepo = null,
+  notificationService = null,
+}) {
   return {
     createChallenge({
       creatorId,
@@ -16,10 +22,19 @@ export function createChallengeService({ challengeRepo, gameService }) {
       link = false,
     }) {
       gameService.assertNotInActiveGame(creatorId);
+      if (target_user_id) {
+        if (target_user_id === creatorId) {
+          throw new AppError(400, 'SELF_CHALLENGE', 'Cannot challenge yourself.');
+        }
+        if (friendshipRepo && !friendshipRepo.areFriends(creatorId, target_user_id)) {
+          throw new AppError(403, 'NOT_FRIENDS', 'You can only challenge accepted friends directly.');
+        }
+      }
+
       const tc = gameService.resolveTimeControl({ time_control_id, base, increment });
       const linkToken = link ? crypto.randomBytes(12).toString('base64url') : null;
 
-      return challengeRepo.createChallenge({
+      const challenge = challengeRepo.createChallenge({
         creatorId,
         targetUserId: target_user_id,
         timeControlId: tc.id,
@@ -29,6 +44,25 @@ export function createChallengeService({ challengeRepo, gameService }) {
         ratingMax: rating_max,
         linkToken,
       });
+
+      if (target_user_id && notificationService) {
+        const creator = userRepo?.findById(creatorId);
+        const payload = {
+          challengeId: challenge.id,
+          fromUserId: creatorId,
+          fromUsername: creator?.username || challenge.creator_username,
+          timeControlLabel: challenge.time_control_label,
+          isRated: Boolean(challenge.is_rated),
+        };
+        notificationService.notify({
+          userId: target_user_id,
+          type: 'challenge_received',
+          payload,
+        });
+        notificationService.emitToUser(target_user_id, 'challenge:received', payload);
+      }
+
+      return challenge;
     },
 
     listTimeControls() {

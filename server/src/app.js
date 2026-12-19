@@ -9,17 +9,25 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { createSessionRepository } from './repositories/sessionRepository.js';
 import { createUserRepository } from './repositories/userRepository.js';
 import { createChallengeRepository } from './repositories/challengeRepository.js';
+import { createFriendshipRepository } from './repositories/friendshipRepository.js';
 import { createGameRepository } from './repositories/gameRepository.js';
 import { createLeaderboardRepository } from './repositories/leaderboardRepository.js';
+import { createMessageRepository } from './repositories/messageRepository.js';
+import { createNotificationRepository } from './repositories/notificationRepository.js';
 import { createAuthRoutes } from './routes/authRoutes.js';
 import { createUserRoutes } from './routes/userRoutes.js';
 import { createChallengeRoutes } from './routes/challengeRoutes.js';
+import { createFriendRoutes } from './routes/friendRoutes.js';
 import { createGameRoutes } from './routes/gameRoutes.js';
 import { createLeaderboardRoutes } from './routes/leaderboardRoutes.js';
+import { createMessageRoutes } from './routes/messageRoutes.js';
+import { createNotificationRoutes } from './routes/notificationRoutes.js';
 import { createAuthService } from './services/authService.js';
 import { createUserService } from './services/userService.js';
 import { createGameService } from './services/gameService.js';
 import { createChallengeService } from './services/challengeService.js';
+import { createNotificationService } from './services/notificationService.js';
+import { createSocialService } from './services/socialService.js';
 import { AppError } from './utils/errors.js';
 
 export function createApp({ db, enableRateLimit = true } = {}) {
@@ -51,11 +59,29 @@ export function createApp({ db, enableRateLimit = true } = {}) {
   const challengeRepo = createChallengeRepository(db);
   const gameRepo = createGameRepository(db);
   const leaderboardRepo = createLeaderboardRepository(db);
+  const friendshipRepo = createFriendshipRepository(db);
+  const notificationRepo = createNotificationRepository(db);
+  const messageRepo = createMessageRepository(db);
 
   const authService = createAuthService({ db, userRepo, sessionRepo });
   const userService = createUserService({ db, userRepo, sessionRepo });
+  const notificationService = createNotificationService({ notificationRepo });
   const gameService = createGameService({ gameRepo, challengeRepo, userRepo });
-  const challengeService = createChallengeService({ challengeRepo, gameService });
+  const challengeService = createChallengeService({
+    challengeRepo,
+    gameService,
+    friendshipRepo,
+    userRepo,
+    notificationService,
+  });
+  const socialService = createSocialService({
+    db,
+    userRepo,
+    friendshipRepo,
+    messageRepo,
+    notificationService,
+    gameService,
+  });
   const authMiddleware = createAuthMiddleware(authService);
 
   const authLimiter = enableRateLimit
@@ -69,6 +95,23 @@ export function createApp({ db, enableRateLimit = true } = {}) {
             error: {
               code: 'RATE_LIMITED',
               message: 'Too many authentication attempts. Please try again later.',
+            },
+          });
+        },
+      })
+    : null;
+
+  const messageLimiter = enableRateLimit
+    ? rateLimit({
+        windowMs: 60 * 1000,
+        max: 30,
+        standardHeaders: true,
+        legacyHeaders: false,
+        handler: (_req, res) => {
+          res.status(429).json({
+            error: {
+              code: 'RATE_LIMITED',
+              message: 'Too many messages sent. Please slow down.',
             },
           });
         },
@@ -91,7 +134,7 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     '/api/auth',
     createAuthRoutes({ authService, authMiddleware, authLimiter })
   );
-  app.use('/api/users', createUserRoutes({ userService, authMiddleware }));
+  app.use('/api/users', createUserRoutes({ userService, socialService, authMiddleware }));
   app.use(
     '/api/challenges',
     createChallengeRoutes({ challengeService, authMiddleware })
@@ -101,16 +144,30 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     '/api/leaderboard',
     createLeaderboardRoutes({ leaderboardRepo, authMiddleware })
   );
+  app.use('/api/friends', createFriendRoutes({ socialService, authMiddleware }));
+  app.use(
+    '/api/notifications',
+    createNotificationRoutes({ notificationService, authMiddleware })
+  );
+  app.use(
+    '/api/messages',
+    createMessageRoutes({ socialService, authMiddleware, messageLimiter })
+  );
 
   app.locals.services = {
     authService,
     userService,
     gameService,
     challengeService,
+    notificationService,
+    socialService,
     gameRepo,
     challengeRepo,
     userRepo,
     leaderboardRepo,
+    friendshipRepo,
+    notificationRepo,
+    messageRepo,
   };
 
   app.use((_req, _res, next) => {

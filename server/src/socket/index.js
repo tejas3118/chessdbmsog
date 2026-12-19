@@ -13,7 +13,7 @@ function parseCookies(cookieHeader = '') {
   return out;
 }
 
-export function attachSocketServer(httpServer, { authService, gameService }) {
+export function attachSocketServer(httpServer, { authService, gameService, notificationService = null }) {
   const io = new Server(httpServer, {
     cors: {
       origin: env.CLIENT_ORIGIN,
@@ -22,6 +22,9 @@ export function attachSocketServer(httpServer, { authService, gameService }) {
   });
 
   gameService.setIo(io);
+  if (notificationService) {
+    notificationService.setIo(io);
+  }
 
   io.use((socket, next) => {
     const cookies = parseCookies(socket.handshake.headers?.cookie || '');
