@@ -1,0 +1,102 @@
+import bcrypt from 'bcryptjs';
+import { env } from '../config/env.js';
+import { AppError } from '../utils/errors.js';
+
+export function createUserService({ db, userRepo, sessionRepo }) {
+  return {
+    getMe(userId) {
+      const user = userRepo.findById(userId);
+      if (!user) {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+      }
+      const ratings = userRepo.getRatings(userId);
+      const preferences = userRepo.getPreferences(userId);
+      return { user, ratings, preferences };
+    },
+
+    updateProfile(userId, fields) {
+      const user = userRepo.updateProfile(userId, fields);
+      return { user };
+    },
+
+    updatePreferences(userId, fields) {
+      const preferences = userRepo.updatePreferences(userId, fields);
+      return { preferences };
+    },
+
+    async changePassword(userId, currentSessionId, { currentPassword, newPassword }) {
+      const authUser = userRepo.findAuthById(userId);
+      if (!authUser) {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+      }
+
+      const valid = await bcrypt.compare(currentPassword, authUser.password_hash);
+      if (!valid) {
+        throw new AppError(401, 'INVALID_PASSWORD', 'Current password is incorrect.');
+      }
+
+      const newHash = await bcrypt.hash(newPassword, env.BCRYPT_ROUNDS);
+      const tx = db.transaction(() => {
+        userRepo.updatePasswordHash(userId, newHash);
+        sessionRepo.revokeOtherForUser(userId, currentSessionId);
+      });
+      tx();
+    },
+
+    async changeEmail(userId, { newEmail, password }) {
+      const authUser = userRepo.findAuthById(userId);
+      if (!authUser) {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+      }
+
+      const valid = await bcrypt.compare(password, authUser.password_hash);
+      if (!valid) {
+        throw new AppError(401, 'INVALID_PASSWORD', 'Password is incorrect.');
+      }
+
+      if (
+        authUser.email.toLowerCase() !== newEmail.toLowerCase() &&
+        userRepo.existsByEmail(newEmail)
+      ) {
+        throw new AppError(409, 'EMAIL_TAKEN', 'Email is already registered.');
+      }
+
+      const user = userRepo.updateEmail(userId, newEmail);
+      return { user };
+    },
+
+    async closeAccount(userId, { password }) {
+      const authUser = userRepo.findAuthById(userId);
+      if (!authUser) {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+      }
+
+      const valid = await bcrypt.compare(password, authUser.password_hash);
+      if (!valid) {
+        throw new AppError(401, 'INVALID_PASSWORD', 'Password is incorrect.');
+      }
+
+      const tx = db.transaction(() => {
+        userRepo.softCloseAccount(userId);
+        sessionRepo.revokeAllForUser(userId);
+      });
+      tx();
+    },
+
+    getPublicProfile(username, viewerUserId = null) {
+      const user = userRepo.findByUsername(username);
+      if (!user || user.account_status === 'closed') {
+        throw new AppError(404, 'USER_NOT_FOUND', 'User not found.');
+      }
+
+      if (viewerUserId !== user.id) {
+        userRepo.incrementProfileViews(user.id);
+        user.profile_views += 1;
+      }
+
+      const ratings = userRepo.getRatings(user.id);
+      const stats = userRepo.getStats(user.id);
+      return { user, ratings, stats };
+    },
+  };
+}

@@ -1,0 +1,399 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+import { openConnection } from '../src/db/connection.js';
+import { runMigrations } from '../src/db/migrate.js';
+
+let tempDir;
+let db;
+let app;
+
+function extractSid(res) {
+  const setCookie = res.headers['set-cookie'] || [];
+  const sidCookie = setCookie.find((c) => c.startsWith('sid='));
+  if (!sidCookie) return null;
+  return sidCookie.split(';')[0].slice(4);
+}
+
+beforeEach(() => {
+  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chessdb-auth-'));
+  db = openConnection(path.join(tempDir, 'test.db'));
+  runMigrations(db);
+  app = createApp({ db, enableRateLimit: false });
+});
+
+afterEach(() => {
+  db.close();
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+describe('Auth & Users API', () => {
+  it('registers a user, sets httpOnly cookie, and /api/users/me works without leaking password_hash', async () => {
+    const regRes = await request(app)
+      .post('/api/auth/register')
+      .send({
+        username: 'alice_1',
+        email: 'alice@example.com',
+        password: 'Password123',
+        skill_level: 'advanced',
+      });
+
+    expect(regRes.status).toBe(201);
+    expect(regRes.body.user.username).toBe('alice_1');
+    expect(JSON.stringify(regRes.body)).not.toContain('password_hash');
+
+    const setCookie = regRes.headers['set-cookie'].join(';');
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+
+    const token = extractSid(regRes);
+    expect(token).toBeTruthy();
+
+    // Stored token_hash must differ from raw cookie value
+    const sessionRow = db.prepare('SELECT token_hash FROM sessions LIMIT 1').get();
+    expect(sessionRow.token_hash).not.toBe(token);
+    expect(sessionRow.token_hash).toHaveLength(64);
+
+    // /me returns user + ratings (1600 for advanced) + preferences
+    const meRes = await request(app)
+      .get('/api/users/me')
+      .set('Cookie', [`sid=${token}`]);
+
+    expect(meRes.status).toBe(200);
+    expect(JSON.stringify(meRes.body)).not.toContain('password_hash');
+    const rapid = meRes.body.ratings.find((r) => r.category === 'rapid');
+    expect(rapid.rating).toBe(1600);
+    expect(meRes.body.preferences.board_theme).toBe('green');
+  });
+
+  it('returns 409 with distinct codes for duplicate username and duplicate email', async () => {
+    await request(app).post('/api/auth/register').send({
+      username: 'alice',
+      email: 'alice@example.com',
+      password: 'Password1',
+    });
+
+    const dupUser = await request(app).post('/api/auth/register').send({
+      username: 'ALICE',
+      email: 'other@example.com',
+      password: 'Password1',
+    });
+    expect(dupUser.status).toBe(409);
+    expect(dupUser.body.error.code).toBe('USERNAME_TAKEN');
+
+    const dupEmail = await request(app).post('/api/auth/register').send({
+      username: 'bob',
+      email: 'ALICE@example.com',
+      password: 'Password1',
+    });
+    expect(dupEmail.status).toBe(409);
+    expect(dupEmail.body.error.code).toBe('EMAIL_TAKEN');
+  });
+
+  it('returns identical 401 for unknown user, wrong password, and SQL injection attempt', async () => {
+    await request(app).post('/api/auth/register').send({
+      username: 'alice',
+      email: 'alice@example.com',
+      password: 'Password1',
+    });
+
+    const unknownRes = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'nobody',
+      password: 'Password1',
+    });
+    const wrongPwRes = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'alice',
+      password: 'WrongPassword1',
+    });
+    const sqliRes = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: "alice' OR '1'='1",
+      password: "' OR '1'='1",
+    });
+
+    expect(unknownRes.status).toBe(401);
+    expect(wrongPwRes.status).toBe(401);
+    expect(sqliRes.status).toBe(401);
+    expect(unknownRes.body).toEqual(wrongPwRes.body);
+    expect(sqliRes.body).toEqual(wrongPwRes.body);
+  });
+
+  it('logout-all invalidates a second active session', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'alice',
+      email: 'alice@example.com',
+      password: 'Password1',
+    });
+    const sid1 = extractSid(reg);
+
+    const login2 = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'alice',
+      password: 'Password1',
+    });
+    const sid2 = extractSid(login2);
+
+    const outAll = await request(app)
+      .post('/api/auth/logout-all')
+      .set('Cookie', [`sid=${sid1}`]);
+    expect(outAll.status).toBe(200);
+
+    const me2 = await request(app)
+      .get('/api/users/me')
+      .set('Cookie', [`sid=${sid2}`]);
+    expect(me2.status).toBe(401);
+  });
+
+  it('rejects banned and closed accounts on login and /me', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'baduser',
+      email: 'bad@example.com',
+      password: 'Password1',
+    });
+    const sid = extractSid(reg);
+
+    db.prepare(`UPDATE users SET account_status = 'banned' WHERE username = 'baduser'`).run();
+
+    const bannedLogin = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'baduser',
+      password: 'Password1',
+    });
+    expect(bannedLogin.status).toBe(403);
+
+    const bannedMe = await request(app)
+      .get('/api/users/me')
+      .set('Cookie', [`sid=${sid}`]);
+    expect(bannedMe.status).toBe(401);
+
+    // Closed account via DELETE /api/users/me
+    const reg2 = await request(app).post('/api/auth/register').send({
+      username: 'closing',
+      email: 'close@example.com',
+      password: 'Password1',
+    });
+    const sid2 = extractSid(reg2);
+
+    const delRes = await request(app)
+      .delete('/api/users/me')
+      .set('Cookie', [`sid=${sid2}`])
+      .send({ password: 'Password1' });
+    expect(delRes.status).toBe(200);
+
+    const closedLogin = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'closing',
+      password: 'Password1',
+    });
+    expect(closedLogin.status).toBe(403);
+
+    const pubRes = await request(app).get('/api/users/closing');
+    expect(pubRes.status).toBe(404);
+  });
+
+  it('enforces requireRole: 403 for normal user, 200 for moderator/admin', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'normal',
+      email: 'normal@example.com',
+      password: 'Password1',
+    });
+    const sid = extractSid(reg);
+
+    const forbidden = await request(app)
+      .get('/api/mod/health')
+      .set('Cookie', [`sid=${sid}`]);
+    expect(forbidden.status).toBe(403);
+
+    db.prepare(`UPDATE users SET role = 'moderator' WHERE username = 'normal'`).run();
+    const allowed = await request(app)
+      .get('/api/mod/health')
+      .set('Cookie', [`sid=${sid}`]);
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.role).toBe('moderator');
+  });
+
+  it('public profile hides email/role and increments profile_views for non-owner', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'carol',
+      email: 'carol@example.com',
+      password: 'Password1',
+      skill_level: 'beginner',
+    });
+    const sid = extractSid(reg);
+
+    // Owner view does not increment
+    const ownerView = await request(app)
+      .get('/api/users/carol')
+      .set('Cookie', [`sid=${sid}`]);
+    expect(ownerView.status).toBe(200);
+    expect(ownerView.body.user.profile_views).toBe(0);
+    expect(ownerView.body.user.email).toBeUndefined();
+    expect(ownerView.body.user.role).toBeUndefined();
+    expect(ownerView.body.ratings.find((r) => r.category === 'blitz').rating).toBe(800);
+
+    // Guest view increments profile_views
+    const guestView = await request(app).get('/api/users/carol');
+    expect(guestView.status).toBe(200);
+    expect(guestView.body.user.profile_views).toBe(1);
+  });
+
+  it('updates profile, preferences, password (revoking other sessions), and email', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'dave',
+      email: 'dave@example.com',
+      password: 'Password1',
+    });
+    const sid1 = extractSid(reg);
+
+    const login2 = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'dave',
+      password: 'Password1',
+    });
+    const sid2 = extractSid(login2);
+
+    const prof = await request(app)
+      .patch('/api/users/me')
+      .set('Cookie', [`sid=${sid1}`])
+      .send({ display_name: 'GM Dave', country_code: 'US', bio: 'Hello!' });
+    expect(prof.status).toBe(200);
+    expect(prof.body.user.display_name).toBe('GM Dave');
+
+    const prefs = await request(app)
+      .patch('/api/users/me/preferences')
+      .set('Cookie', [`sid=${sid1}`])
+      .send({ board_theme: 'wood', show_legal_moves: false });
+    expect(prefs.status).toBe(200);
+    expect(prefs.body.preferences.board_theme).toBe('wood');
+    expect(prefs.body.preferences.show_legal_moves).toBe(0);
+
+    const pw = await request(app)
+      .patch('/api/users/me/password')
+      .set('Cookie', [`sid=${sid1}`])
+      .send({ currentPassword: 'Password1', newPassword: 'NewPassword2' });
+    expect(pw.status).toBe(200);
+
+    // sid1 still valid, sid2 revoked
+    expect((await request(app).get('/api/users/me').set('Cookie', [`sid=${sid1}`])).status).toBe(200);
+    expect((await request(app).get('/api/users/me').set('Cookie', [`sid=${sid2}`])).status).toBe(401);
+
+    const em = await request(app)
+      .patch('/api/users/me/email')
+      .set('Cookie', [`sid=${sid1}`])
+      .send({ newEmail: 'dave2@example.com', password: 'NewPassword2' });
+    expect(em.status).toBe(200);
+    expect(em.body.user.email).toBe('dave2@example.com');
+  });
+
+  it('seeds bullet, blitz, rapid to 800/1200/1600 by skill_level while keeping puzzle at 1200', async () => {
+    const cases = [
+      { level: 'beginner', expected: 800 },
+      { level: 'intermediate', expected: 1200 },
+      { level: 'advanced', expected: 1600 },
+    ];
+
+    for (const c of cases) {
+      const reg = await request(app).post('/api/auth/register').send({
+        username: `user_${c.level}`,
+        email: `${c.level}@example.com`,
+        password: 'Password1',
+        skill_level: c.level,
+      });
+      expect(reg.status).toBe(201);
+      const sid = extractSid(reg);
+      const me = await request(app)
+        .get('/api/users/me')
+        .set('Cookie', [`sid=${sid}`]);
+      expect(me.status).toBe(200);
+
+      const byCat = Object.fromEntries(me.body.ratings.map((r) => [r.category, r.rating]));
+      expect(byCat.bullet).toBe(c.expected);
+      expect(byCat.blitz).toBe(c.expected);
+      expect(byCat.rapid).toBe(c.expected);
+      expect(byCat.puzzle).toBe(1200);
+    }
+  });
+
+  it('after login, stored sessions.token_hash differs from and is not a plain copy of sid cookie', async () => {
+    await request(app).post('/api/auth/register').send({
+      username: 'hashcheck',
+      email: 'hashcheck@example.com',
+      password: 'Password1',
+    });
+
+    const loginRes = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'hashcheck',
+      password: 'Password1',
+    });
+    expect(loginRes.status).toBe(200);
+    const sid = extractSid(loginRes);
+    expect(sid).toBeTruthy();
+
+    const rows = db.prepare('SELECT token_hash FROM sessions ORDER BY id DESC LIMIT 1').all();
+    expect(rows).toHaveLength(1);
+    const stored = rows[0].token_hash;
+    expect(stored).not.toBe(sid);
+    expect(stored.toLowerCase()).not.toBe(sid.toLowerCase());
+    expect(stored).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it('DELETE /api/users/me requires correct password, sets account_status=closed, and revokes all sessions', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'closetest',
+      email: 'closetest@example.com',
+      password: 'Password1',
+    });
+    const sid1 = extractSid(reg);
+    const login2 = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'closetest',
+      password: 'Password1',
+    });
+    const sid2 = extractSid(login2);
+
+    // Wrong password returns 401 and changes nothing
+    const badDel = await request(app)
+      .delete('/api/users/me')
+      .set('Cookie', [`sid=${sid1}`])
+      .send({ password: 'WrongPassword1' });
+    expect(badDel.status).toBe(401);
+
+    const stillActive = db
+      .prepare(`SELECT account_status FROM users WHERE username = 'closetest'`)
+      .get();
+    expect(stillActive.account_status).toBe('active');
+    expect(
+      (await request(app).get('/api/users/me').set('Cookie', [`sid=${sid1}`])).status
+    ).toBe(200);
+
+    // Correct password sets closed and revokes all sessions
+    const okDel = await request(app)
+      .delete('/api/users/me')
+      .set('Cookie', [`sid=${sid1}`])
+      .send({ password: 'Password1' });
+    expect(okDel.status).toBe(200);
+
+    const closedRow = db
+      .prepare(`SELECT account_status FROM users WHERE username = 'closetest'`)
+      .get();
+    expect(closedRow.account_status).toBe('closed');
+
+    const activeSessions = db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM sessions s JOIN users u ON u.id = s.user_id
+         WHERE u.username = 'closetest' AND s.revoked_at IS NULL`
+      )
+      .get().cnt;
+    expect(activeSessions).toBe(0);
+
+    expect(
+      (await request(app).get('/api/users/me').set('Cookie', [`sid=${sid1}`])).status
+    ).toBe(401);
+    expect(
+      (await request(app).get('/api/users/me').set('Cookie', [`sid=${sid2}`])).status
+    ).toBe(401);
+
+    const loginAfterClose = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'closetest',
+      password: 'Password1',
+    });
+    expect(loginAfterClose.status).toBe(403);
+  });
+});
