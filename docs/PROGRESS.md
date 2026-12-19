@@ -2,7 +2,7 @@
 
 - [x] 0. Setup
 - [x] 1. Schema
-- [ ] 2. Seeds + Module 1/2 docs
+- [x] 2. Seeds + Module 1/2 docs
 - [ ] 3. Module 3 SQL + transactions docs
 - [ ] 4. Backend auth
 - [ ] 5. Frontend shell

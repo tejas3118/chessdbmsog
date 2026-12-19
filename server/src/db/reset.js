@@ -16,5 +16,16 @@ for (const suffix of ['', '-wal', '-shm']) {
 const db = await getDb();
 const applied = runMigrations(db);
 console.log(`Applied migrations: ${applied.join(', ')}`);
-runSeed();
+await runSeed();
+
+const tables = db
+  .prepare(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`
+  )
+  .all();
+for (const { name } of tables) {
+  const { cnt } = db.prepare(`SELECT COUNT(*) AS cnt FROM "${name}"`).get();
+  console.log(`${name}: ${cnt}`);
+}
+
 closeDb();

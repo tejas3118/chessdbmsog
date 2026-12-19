@@ -8,11 +8,13 @@
     "db:seed": "node src/db/seed.js",
     "db:reset": "node src/db/reset.js",
     "db:check": "node src/db/check.js",
+    "docs:check-ra": "node src/db/check_ra.js",
     "test": "vitest run"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^11.7.0",
+    "chess.js": "^1.4.0",
     "dotenv": "^16.4.7"
   },
   "devDependencies": {
