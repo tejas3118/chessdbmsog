@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { env } from '../config/env.js';
 import { AppError } from '../utils/errors.js';
 import { calculateElo } from '../utils/elo.js';
 
@@ -47,6 +48,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
   const activeGames = new Map();
   const finishedRecent = new Map(); // gameId -> { whiteUserId, blackUserId, timeControl, isRated, rematchOffers: Set }
   const quickQueue = [];
+  let queueTimer = null;
   let ioRef = io;
 
   function setIo(nextIo) {
@@ -259,6 +261,77 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
     throw new AppError(400, 'INVALID_TIME_CONTROL', 'Provide time_control_id or base+increment.');
   }
 
+  function stopQueueTimerIfEmpty() {
+    if (quickQueue.length === 0 && queueTimer) {
+      clearInterval(queueTimer);
+      queueTimer = null;
+    }
+  }
+
+  function sweepQueue() {
+    const now = Date.now();
+    if (env.NODE_ENV === 'development' && quickQueue.length > 0) {
+      const details = quickQueue
+        .map((q) => {
+          const range = 100 + Math.floor(((now - q.joinedAt) / 1000) / 5) * 100;
+          return `u${q.userId}(tc=${q.timeControl.id},rated=${q.isRated},r=${q.rating},±${range})`;
+        })
+        .join(', ');
+      console.log(`[queue] size=${quickQueue.length} [${details}]`);
+    }
+
+    for (let i = 0; i < quickQueue.length; i++) {
+      const a = quickQueue[i];
+      const aUser = userRepo.findById(a.userId);
+      if (!aUser || aUser.account_status !== 'active' || gameRepo.findActiveGameForUser(a.userId)) {
+        quickQueue.splice(i, 1);
+        i--;
+        continue;
+      }
+
+      for (let j = i + 1; j < quickQueue.length; j++) {
+        const b = quickQueue[j];
+        if (a.userId === b.userId) continue;
+        if (a.timeControl.id !== b.timeControl.id || a.isRated !== b.isRated) continue;
+
+        const bUser = userRepo.findById(b.userId);
+        if (!bUser || bUser.account_status !== 'active' || gameRepo.findActiveGameForUser(b.userId)) {
+          quickQueue.splice(j, 1);
+          j--;
+          continue;
+        }
+
+        const waitSec = Math.max((now - a.joinedAt) / 1000, (now - b.joinedAt) / 1000);
+        const maxDiff = 100 + Math.floor(waitSec / 5) * 100;
+        if (Math.abs(a.rating - b.rating) <= maxDiff) {
+          quickQueue.splice(j, 1);
+          quickQueue.splice(i, 1);
+          stopQueueTimerIfEmpty();
+
+          const whiteFirst = Math.random() < 0.5;
+          const game = startNewGame({
+            whiteUserId: whiteFirst ? a.userId : b.userId,
+            blackUserId: whiteFirst ? b.userId : a.userId,
+            timeControl: a.timeControl,
+            isRated: a.isRated,
+          });
+          return game;
+        }
+      }
+    }
+
+    stopQueueTimerIfEmpty();
+    return null;
+  }
+
+  function ensureQueueTimer() {
+    if (!queueTimer) {
+      queueTimer = setInterval(() => {
+        sweepQueue();
+      }, 1000);
+    }
+  }
+
   function joinQueue({ userId, time_control_id, base, increment, is_rated = true }) {
     assertNotInActiveGame(userId);
     const user = userRepo.findById(userId);
@@ -276,31 +349,6 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
     if (existingIdx !== -1) quickQueue.splice(existingIdx, 1);
 
     const now = Date.now();
-    // Try to match with an existing queued player
-    for (let i = 0; i < quickQueue.length; i++) {
-      const opp = quickQueue[i];
-      if (opp.userId === userId) continue;
-      if (opp.timeControl.id !== tc.id || opp.isRated !== Boolean(is_rated)) continue;
-
-      const oppUser = userRepo.findById(opp.userId);
-      if (!oppUser || oppUser.account_status !== 'active') continue;
-      if (gameRepo.findActiveGameForUser(opp.userId)) continue;
-
-      const waitSec = (now - opp.joinedAt) / 1000;
-      const maxDiff = 100 + Math.floor(waitSec / 5) * 100;
-      if (Math.abs(opp.rating - myRating) <= maxDiff) {
-        quickQueue.splice(i, 1);
-        const whiteFirst = Math.random() < 0.5;
-        const game = startNewGame({
-          whiteUserId: whiteFirst ? userId : opp.userId,
-          blackUserId: whiteFirst ? opp.userId : userId,
-          timeControl: tc,
-          isRated: Boolean(is_rated),
-        });
-        return { matched: true, game };
-      }
-    }
-
     quickQueue.push({
       userId,
       rating: myRating,
@@ -308,12 +356,20 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       isRated: Boolean(is_rated),
       joinedAt: now,
     });
+
+    const matchedGame = sweepQueue();
+    if (matchedGame) {
+      return { matched: true, game: matchedGame };
+    }
+
+    ensureQueueTimer();
     return { matched: false, queued: true };
   }
 
   function leaveQueue(userId) {
     const idx = quickQueue.findIndex((q) => q.userId === userId);
     if (idx !== -1) quickQueue.splice(idx, 1);
+    stopQueueTimerIfEmpty();
   }
 
   function makeMove({ gameId, userId, from, to, promotion }) {
@@ -357,7 +413,9 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
 
     let move;
     try {
-      move = game.chess.move({ from, to, promotion });
+      move = game.chess.move(
+        promotion ? { from, to, promotion } : { from, to }
+      );
     } catch {
       throw new AppError(400, 'ILLEGAL_MOVE', 'Illegal chess move.');
     }
@@ -523,6 +581,14 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       if (!color) continue;
       if (game.timers.disconnectTimers[color]) continue;
 
+      const oppId = color === 'w' ? game.blackUserId : game.whiteUserId;
+      if (ioRef) {
+        ioRef.to(`user:${oppId}`).emit('game:opponent_disconnected', {
+          gameId: game.id,
+          graceMs: ABANDON_TIMEOUT_MS,
+        });
+      }
+
       game.timers.disconnectTimers[color] = setTimeout(() => {
         const active = activeGames.get(game.id);
         if (!active) return;
@@ -542,6 +608,10 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       if (game.timers.disconnectTimers[color]) {
         clearTimeout(game.timers.disconnectTimers[color]);
         game.timers.disconnectTimers[color] = null;
+        const oppId = color === 'w' ? game.blackUserId : game.whiteUserId;
+        if (ioRef) {
+          ioRef.to(`user:${oppId}`).emit('game:opponent_reconnected', { gameId: game.id });
+        }
       }
       if (ioRef) {
         ioRef.to(`user:${userId}`).emit('game:state', buildGameStatePayload(game));
@@ -609,6 +679,10 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
     }
     activeGames.clear();
     quickQueue.length = 0;
+    if (queueTimer) {
+      clearInterval(queueTimer);
+      queueTimer = null;
+    }
   }
 
   return {

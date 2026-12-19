@@ -20,6 +20,12 @@ export function createChallengeRepository(db) {
       return db.prepare(`SELECT * FROM time_controls WHERE id = ?`).get(id);
     },
 
+    listTimeControls() {
+      return db
+        .prepare(`SELECT * FROM time_controls ORDER BY base_seconds ASC, increment_seconds ASC`)
+        .all();
+    },
+
     findOrCreateTimeControl({ baseSeconds, incrementSeconds }) {
       const existing = db
         .prepare(

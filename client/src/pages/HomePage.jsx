@@ -53,11 +53,16 @@ export function HomePage() {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Play Chess</h3>
           <p style={{ color: 'var(--text-secondary)' }}>
-            Play a local two-player game on a shared board with clocks, move history, and PGN export.
+            Queue for a live rated game, send a challenge link, or play on a local board.
           </p>
-          <Link to="/play/local" className="btn btn-primary">
-            Play Local Board
-          </Link>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Link to="/play" className="btn btn-primary">
+              Play Online
+            </Link>
+            <Link to="/play/local" className="btn btn-secondary">
+              Local 2P
+            </Link>
+          </div>
         </div>
 
         <div className="card">

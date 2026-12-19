@@ -31,6 +31,10 @@ export function createChallengeService({ challengeRepo, gameService }) {
       });
     },
 
+    listTimeControls() {
+      return challengeRepo.listTimeControls();
+    },
+
     listOpen() {
       return challengeRepo.findOpenPublic();
     },

@@ -78,4 +78,22 @@ describe('useChessGame / createChessController chess rules', () => {
       reason: 'insufficient_material',
     });
   });
+
+  it('allows opening knight moves 1. Nf3 Nf6 2. Nc3 without promotion', () => {
+    const ctrl = createChessController();
+    expect(ctrl.isPromotionMove('g1', 'f3')).toBe(false);
+    const m1 = ctrl.makeMove('g1', 'f3', undefined);
+    expect(m1.ok).toBe(true);
+    expect(m1.move.san).toBe('Nf3');
+    expect(m1.move.promotion).toBeUndefined();
+
+    expect(ctrl.isPromotionMove('g8', 'f6')).toBe(false);
+    const m2 = ctrl.makeMove('g8', 'f6', undefined);
+    expect(m2.ok).toBe(true);
+    expect(m2.move.san).toBe('Nf6');
+
+    const m3 = ctrl.makeMove('b1', 'c3', undefined);
+    expect(m3.ok).toBe(true);
+    expect(m3.move.san).toBe('Nc3');
+  });
 });

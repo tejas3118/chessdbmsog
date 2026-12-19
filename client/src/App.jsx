@@ -3,8 +3,11 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { HomePage } from './pages/HomePage.jsx';
+import { JoinChallengePage } from './pages/JoinChallengePage.jsx';
+import { LiveGamePage } from './pages/LiveGamePage.jsx';
 import { LocalPlayPage } from './pages/LocalPlayPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { PlayPage } from './pages/PlayPage.jsx';
 import { ProfilePage } from './pages/ProfilePage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
@@ -33,7 +36,24 @@ export function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/play"
+            element={
+              <ProtectedRoute>
+                <PlayPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/play/local" element={<LocalPlayPage />} />
+          <Route path="/game/:id" element={<LiveGamePage />} />
+          <Route
+            path="/join/:token"
+            element={
+              <ProtectedRoute>
+                <JoinChallengePage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/member/:username" element={<ProfilePage />} />
           <Route path="/" element={<Navigate to="/home" replace />} />
           <Route path="*" element={<Navigate to="/home" replace />} />

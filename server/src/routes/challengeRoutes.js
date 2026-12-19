@@ -34,6 +34,15 @@ export function createChallengeRoutes({ challengeService, authMiddleware }) {
     }
   );
 
+  router.get('/time-controls', (_req, res, next) => {
+    try {
+      const timeControls = challengeService.listTimeControls();
+      res.json({ timeControls });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/open', (_req, res, next) => {
     try {
       const challenges = challengeService.listOpen();
