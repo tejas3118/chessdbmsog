@@ -1,7 +1,7 @@
 # Project Progress
 
 - [x] 0. Setup
-- [ ] 1. Schema
+- [x] 1. Schema
 - [ ] 2. Seeds + Module 1/2 docs
 - [ ] 3. Module 3 SQL + transactions docs
 - [ ] 4. Backend auth
