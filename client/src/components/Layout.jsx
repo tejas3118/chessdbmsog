@@ -68,6 +68,11 @@ export function Layout() {
     { label: 'Analysis', to: '/analysis', enabled: true },
     { label: 'Profile', to: user ? `/member/${user.username}` : '/login', enabled: true },
     { label: 'Settings', to: '/settings', enabled: true },
+    ...(['moderator', 'admin'].includes(user?.role) ? [{ label: 'Reports', to: '/admin/reports', enabled: true }] : []),
+    ...(user?.role === 'admin' ? [
+      { label: 'Admin stats', to: '/admin/stats', enabled: true },
+      { label: 'Manage users', to: '/admin/users', enabled: true },
+    ] : []),
   ];
 
   return (

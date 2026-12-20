@@ -6,11 +6,12 @@ import { GameBoard } from '../components/chess/GameBoard.jsx';
 import { MoveList } from '../components/chess/MoveList.jsx';
 import { PlayerCard } from '../components/chess/PlayerCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { ReportButton } from '../components/ReportButton.jsx';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
 
 export function ReplayPage() {
   const { id } = useParams();
-  const { preferences } = useAuth();
+  const { user, preferences } = useAuth();
   const [game, setGame] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -93,6 +94,9 @@ export function ReplayPage() {
           Back to Archive
         </Link>
         {game.status === 'finished' && <Link to={`/game/${game.id}/review`} className="btn btn-primary">Review</Link>}
+        {user && game.status === 'finished' && [game.white_username, game.black_username]
+          .filter(name => name && name !== user.username)
+          .map(name => <ReportButton key={name} username={name} gameId={game.id} />)}
       </div>
     );
   }

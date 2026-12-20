@@ -17,6 +17,9 @@ import { createGameRepository } from './repositories/gameRepository.js';
 import { createReviewRepository } from './repositories/reviewRepository.js';
 import { createReviewService } from './services/reviewService.js';
 import { createReviewRoutes } from './routes/reviewRoutes.js';
+import { createModerationRepository } from './repositories/moderationRepository.js';
+import { createModerationService } from './services/moderationService.js';
+import { createModerationRoutes } from './routes/moderationRoutes.js';
 import { createLeaderboardRepository } from './repositories/leaderboardRepository.js';
 import { createMessageRepository } from './repositories/messageRepository.js';
 import { createNotificationRepository } from './repositories/notificationRepository.js';
@@ -84,6 +87,7 @@ export function createApp({ db, enableRateLimit = true } = {}) {
   const userService = createUserService({ db, userRepo, sessionRepo, clubRepo });
   const notificationService = createNotificationService({ notificationRepo });
   const gameService = createGameService({ gameRepo, challengeRepo, userRepo });
+  const moderationService = createModerationService({ repo: createModerationRepository(db), gameService });
   const puzzleService = createPuzzleService({ puzzleRepo, userRepo });
   const botService = createBotService({ botRepo, gameRepo, challengeRepo });
   const clubService = createClubService({ clubRepo });
@@ -160,6 +164,7 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     '/api/challenges',
     createChallengeRoutes({ challengeService, authMiddleware })
   );
+  app.use('/api', createModerationRoutes({ service: moderationService, authMiddleware }));
   app.use('/api/games', createReviewRoutes({ reviewService, authMiddleware }));
   app.use('/api/games', createGameRoutes({ gameService, botService, authMiddleware }));
   app.use('/api/bots', createBotRoutes({ botService }));

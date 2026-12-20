@@ -736,6 +736,11 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       return Boolean(room && room.size > 0);
     },
     cleanupTimers,
+    onUserBanned(userId, gameIds) {
+      for (const id of gameIds) abortInternal(id);
+      this.leaveQueue(userId);
+      ioRef?.in(`user:${userId}`).disconnectSockets(true);
+    },
     _activeGames: activeGames,
   };
 }

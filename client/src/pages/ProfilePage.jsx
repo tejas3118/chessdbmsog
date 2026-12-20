@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { ReportButton } from '../components/ReportButton.jsx';
 
 function RatingLineChart({ history }) {
   if (!history || history.length === 0) {
@@ -194,6 +195,7 @@ export function ProfilePage() {
               Edit Profile
             </Link>
           )}
+          {currentUser && !isOwner && <ReportButton username={user.username} />}
         </div>
       </section>
 

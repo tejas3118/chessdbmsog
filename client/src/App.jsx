@@ -3,6 +3,7 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { AnalysisPage } from './pages/AnalysisPage.jsx';
+import { StaffOnly, ReportsPage, StatsPage, UsersPage } from './pages/AdminPages.jsx';
 import { ArchivePage } from './pages/ArchivePage.jsx';
 import { ClubDetailPage } from './pages/ClubDetailPage.jsx';
 import { ClubsPage } from './pages/ClubsPage.jsx';
@@ -73,6 +74,9 @@ export function App() {
           <Route path="/clubs" element={<ClubsPage />} />
           <Route path="/club/:slug" element={<ClubDetailPage />} />
           <Route path="/analysis" element={<AnalysisPage />} />
+          <Route path="/admin/reports" element={<StaffOnly><ReportsPage /></StaffOnly>} />
+          <Route path="/admin/stats" element={<StaffOnly admin><StatsPage /></StaffOnly>} />
+          <Route path="/admin/users" element={<StaffOnly admin><UsersPage /></StaffOnly>} />
           <Route
             path="/friends"
             element={

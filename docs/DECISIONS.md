@@ -1,5 +1,16 @@
 # Architecture & Design Decisions
 
+## Phase 15: Reporting and administration
+
+Reports are limited to five per reporter per UTC day. A warning creates an
+in-app notification. Moderators can ban ordinary users, while admins can also
+ban moderators. Admin accounts cannot be banned through the report queue.
+Ban transactions revoke sessions and abort active games without rating changes.
+
+Statistics use UTC dates. Game length is measured in full-move equivalents
+(plies divided by two). Active users are accounts seen in the last 24 hours.
+Outcome percentages and game-type totals include finished games only.
+
 ## Phase 13c: Game review
 
 Stockfish evaluates the initial position and each subsequent position at depth 12.

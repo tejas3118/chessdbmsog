@@ -6,6 +6,8 @@ import { useGameSocket } from '../../hooks/useGameSocket.js';
 function formatNotificationText(n) {
   const p = n.payload || {};
   switch (n.type) {
+    case 'moderation:warning':
+      return `Moderation warning: ${p.reason || 'fair play'}`;
     case 'friend_request':
       return `${p.fromUsername || 'Someone'} sent you a friend request`;
     case 'friend_accepted':
