@@ -14,12 +14,12 @@
     "react": "^18.3.1",
     "react-chessboard": "^4.7.3",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0",
+    "react-router-dom": "^7.18.8",
     "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^5.4.11",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4",
     "vitest": "^4.1.12"
   }
 }
