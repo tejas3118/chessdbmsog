@@ -3,6 +3,8 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ArchivePage } from './pages/ArchivePage.jsx';
+import { ClubDetailPage } from './pages/ClubDetailPage.jsx';
+import { ClubsPage } from './pages/ClubsPage.jsx';
 import { FriendsPage } from './pages/FriendsPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { JoinChallengePage } from './pages/JoinChallengePage.jsx';
@@ -56,6 +58,8 @@ export function App() {
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/puzzles" element={<PuzzlesPage mode="rated" />} />
           <Route path="/puzzles/daily" element={<PuzzlesPage mode="daily" />} />
+          <Route path="/clubs" element={<ClubsPage />} />
+          <Route path="/club/:slug" element={<ClubDetailPage />} />
           <Route
             path="/friends"
             element={

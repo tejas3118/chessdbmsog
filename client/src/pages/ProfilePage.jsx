@@ -155,7 +155,7 @@ export function ProfilePage() {
     );
   }
 
-  const { user, ratings, stats } = profile;
+  const { user, ratings, stats, clubs = [] } = profile;
   const isOwner = currentUser?.username === user.username;
   const winPct = totals.total ? (totals.wins / totals.total) * 100 : 0;
   const drawPct = totals.total ? (totals.draws / totals.total) * 100 : 0;
@@ -295,6 +295,27 @@ export function ProfilePage() {
                   {s.wins}W / {s.draws}D / {s.losses}L ({s.total} total)
                 </div>
               </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.1rem' }}>My Clubs</h2>
+        {clubs.length === 0 ? (
+          <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+            Not a member of any clubs yet.
+          </p>
+        ) : (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            {clubs.map((c) => (
+              <Link
+                key={c.id}
+                to={`/club/${c.slug}`}
+                className="btn btn-secondary"
+              >
+                {c.name} ({c.role}) · {c.member_count}
+              </Link>
             ))}
           </div>
         )}

@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/errors.js';
 
-export function createUserService({ db, userRepo, sessionRepo }) {
+export function createUserService({ db, userRepo, sessionRepo, clubRepo = null }) {
   return {
     getMe(userId) {
       const user = userRepo.findById(userId);
@@ -96,7 +96,8 @@ export function createUserService({ db, userRepo, sessionRepo }) {
 
       const ratings = userRepo.getRatings(user.id);
       const stats = userRepo.getStats(user.id);
-      return { user, ratings, stats };
+      const clubs = clubRepo ? clubRepo.listClubsForUser(user.id) : [];
+      return { user, ratings, stats, clubs };
     },
 
     getRatingHistory(username, category = null) {

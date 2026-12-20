@@ -12,7 +12,7 @@
 - [x] 9. Archive / leaderboard
 - [x] 10. Friends / notifications
 - [x] 11. Puzzles
-- [ ] 12. Clubs
+- [x] 12. Clubs
 - [ ] 13. Bots + analysis
 - [ ] 14. Tournaments + admin
 - [ ] 15. Final report
