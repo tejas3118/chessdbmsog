@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { AnalysisPage } from './pages/AnalysisPage.jsx';
 import { ArchivePage } from './pages/ArchivePage.jsx';
 import { ClubDetailPage } from './pages/ClubDetailPage.jsx';
 import { ClubsPage } from './pages/ClubsPage.jsx';
@@ -60,6 +61,7 @@ export function App() {
           <Route path="/puzzles/daily" element={<PuzzlesPage mode="daily" />} />
           <Route path="/clubs" element={<ClubsPage />} />
           <Route path="/club/:slug" element={<ClubDetailPage />} />
+          <Route path="/analysis" element={<AnalysisPage />} />
           <Route
             path="/friends"
             element={
