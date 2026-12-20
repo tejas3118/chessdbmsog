@@ -20,6 +20,7 @@ export function GameBoard({
   orientation = 'white',
   lastMove = null,
   checkSquare = null,
+  hintSquare = null,
   readOnly = false,
   preferences = null,
   getLegalTargets,
@@ -52,6 +53,13 @@ export function GameBoard({
           'radial-gradient(circle, rgba(224,90,71,0.9) 0%, rgba(224,90,71,0.35) 70%, transparent 100%)',
       };
     }
+    if (hintSquare) {
+      styles[hintSquare] = {
+        ...(styles[hintSquare] || {}),
+        boxShadow: 'inset 0 0 0 4px rgba(255, 200, 50, 0.95)',
+        backgroundColor: 'rgba(255, 200, 50, 0.3)',
+      };
+    }
     if (selectedSquare) {
       styles[selectedSquare] = {
         ...(styles[selectedSquare] || {}),
@@ -69,7 +77,7 @@ export function GameBoard({
       }
     }
     return styles;
-  }, [highlightLast, lastMove, checkSquare, selectedSquare, showLegal, legalTargets]);
+  }, [highlightLast, lastMove, checkSquare, hintSquare, selectedSquare, showLegal, legalTargets]);
 
   const attemptMove = (from, to) => {
     if (readOnly || !onMove) return false;

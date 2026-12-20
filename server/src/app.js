@@ -14,6 +14,7 @@ import { createGameRepository } from './repositories/gameRepository.js';
 import { createLeaderboardRepository } from './repositories/leaderboardRepository.js';
 import { createMessageRepository } from './repositories/messageRepository.js';
 import { createNotificationRepository } from './repositories/notificationRepository.js';
+import { createPuzzleRepository } from './repositories/puzzleRepository.js';
 import { createAuthRoutes } from './routes/authRoutes.js';
 import { createUserRoutes } from './routes/userRoutes.js';
 import { createChallengeRoutes } from './routes/challengeRoutes.js';
@@ -22,11 +23,13 @@ import { createGameRoutes } from './routes/gameRoutes.js';
 import { createLeaderboardRoutes } from './routes/leaderboardRoutes.js';
 import { createMessageRoutes } from './routes/messageRoutes.js';
 import { createNotificationRoutes } from './routes/notificationRoutes.js';
+import { createPuzzleRoutes } from './routes/puzzleRoutes.js';
 import { createAuthService } from './services/authService.js';
 import { createUserService } from './services/userService.js';
 import { createGameService } from './services/gameService.js';
 import { createChallengeService } from './services/challengeService.js';
 import { createNotificationService } from './services/notificationService.js';
+import { createPuzzleService } from './services/puzzleService.js';
 import { createSocialService } from './services/socialService.js';
 import { AppError } from './utils/errors.js';
 
@@ -62,11 +65,13 @@ export function createApp({ db, enableRateLimit = true } = {}) {
   const friendshipRepo = createFriendshipRepository(db);
   const notificationRepo = createNotificationRepository(db);
   const messageRepo = createMessageRepository(db);
+  const puzzleRepo = createPuzzleRepository(db);
 
   const authService = createAuthService({ db, userRepo, sessionRepo });
   const userService = createUserService({ db, userRepo, sessionRepo });
   const notificationService = createNotificationService({ notificationRepo });
   const gameService = createGameService({ gameRepo, challengeRepo, userRepo });
+  const puzzleService = createPuzzleService({ puzzleRepo, userRepo });
   const challengeService = createChallengeService({
     challengeRepo,
     gameService,
@@ -153,6 +158,10 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     '/api/messages',
     createMessageRoutes({ socialService, authMiddleware, messageLimiter })
   );
+  app.use(
+    '/api/puzzles',
+    createPuzzleRoutes({ puzzleService, authMiddleware })
+  );
 
   app.locals.services = {
     authService,
@@ -161,6 +170,7 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     challengeService,
     notificationService,
     socialService,
+    puzzleService,
     gameRepo,
     challengeRepo,
     userRepo,
@@ -168,6 +178,7 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     friendshipRepo,
     notificationRepo,
     messageRepo,
+    puzzleRepo,
   };
 
   app.use((_req, _res, next) => {

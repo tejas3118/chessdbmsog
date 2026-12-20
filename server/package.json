@@ -16,6 +16,8 @@
     "demo:concurrency": "node scripts/demo-concurrency.js",
     "docs:check-ra": "node src/db/check_ra.js",
     "docs:check-map": "node scripts/check-map.js",
+    "puzzles:import": "node scripts/import-puzzles.js",
+    "puzzles:daily": "node scripts/assign-daily.js",
     "test": "vitest run"
   },
   "dependencies": {

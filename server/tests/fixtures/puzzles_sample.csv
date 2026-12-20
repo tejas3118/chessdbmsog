@@ -1,0 +1,11 @@
+PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags
+fx001,6k1/5ppp/8/8/8/8/5PPP/4R1K1 b - - 0 1,g8h8 e1e8,920,75,95,1200,backRankMate mateIn1,https://lichess.org/1,
+fx002,r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3,f6h5 c4f7 e8e7 d2d3,1150,80,92,980,opening fork,https://lichess.org/2,
+fx003,4r1k1/5ppp/8/8/8/8/P4PPP/1Q4K1 w - - 0 1,b1b2 e8e1,880,70,96,1500,backRankMate mateIn1,https://lichess.org/3,
+fx004,r2q1rk1/ppp2ppp/2n1bn2/3pp3/4P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 1,e4d5 e6d5,1450,85,91,640,middlegame capture,https://lichess.org/4,
+fx005,6k1/5p1p/6p1/8/8/3Q4/5PPP/6K1 b - - 0 1,g8g7 d3d4,1520,90,94,510,endgame check,https://lichess.org/5,
+fx006,r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R b KQkq - 0 4,f6g4 c4f7 e8f7 f3g5,1600,75,93,840,fork sacrifice,https://lichess.org/6,
+fx007,3r2k1/5ppp/8/8/8/8/5PPP/2R3K1 b - - 0 1,d8c8 c1c8,1420,65,97,2100,backRankMate mateIn1,https://lichess.org/7,
+fx008,5rk1/5ppp/8/8/8/8/4QPPP/6K1 b - - 0 1,f8e8 e2e8,1750,70,92,1100,backRankMate mateIn1,https://lichess.org/8,
+fx009,4k3/8/8/8/8/8/4R3/4K3 b - - 0 1,e8d8 e2d2,1500,80,91,420,endgame skewer,https://lichess.org/9,
+fx010,6k1/5ppp/8/8/8/8/5PPP/4R1K1 b - - 0 1,g8h8 e1e8,1100,75,60,100,lowPopularity,https://lichess.org/10,

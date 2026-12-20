@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { Chess } from 'chess.js';
 import { env } from '../../config/env.js';
+import { validatePuzzleData } from '../../utils/puzzleValidation.js';
 
 function createRng(seed = 20261219) {
   let state = seed >>> 0;
@@ -309,17 +310,19 @@ export function seedDev(db) {
       }
     }
 
-    // 8+ validated puzzles with themes (Lichess format: 1st move = opponent setup)
+    // 10+ validated puzzles with themes (Lichess format: 1st move = opponent setup)
     const candidatePuzzles = [
       { id: 'pz001', fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 b - - 0 1', moves_uci: 'g8h8 e1e8', rating: 900, rd: 75, pop: 95, nb: 1200, daily: '2026-12-19', themes: ['backRankMate', 'mateIn1'] },
       { id: 'pz002', fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3', moves_uci: 'f6h5 c4f7 e8e7 d2d3', rating: 1100, rd: 80, pop: 90, nb: 980, daily: null, themes: ['opening', 'fork'] },
-      { id: 'pz003', fen: '4r1k1/5ppp/8/8/8/8/1Q3PPP/6K1 w - - 0 1', moves_uci: 'b2b1 e8e1', rating: 850, rd: 70, pop: 88, nb: 1500, daily: null, themes: ['backRankMate', 'mateIn1'] },
+      { id: 'pz003', fen: '4r1k1/5ppp/8/8/8/8/P4PPP/1Q4K1 w - - 0 1', moves_uci: 'b1b2 e8e1', rating: 850, rd: 70, pop: 88, nb: 1500, daily: null, themes: ['backRankMate', 'mateIn1'] },
       { id: 'pz004', fen: 'r2q1rk1/ppp2ppp/2n1bn2/3pp3/4P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 1', moves_uci: 'e4d5 e6d5', rating: 1250, rd: 85, pop: 80, nb: 640, daily: null, themes: ['middlegame', 'capture'] },
       { id: 'pz005', fen: '6k1/5p1p/6p1/8/8/3Q4/5PPP/6K1 b - - 0 1', moves_uci: 'g8g7 d3d4', rating: 1050, rd: 90, pop: 82, nb: 510, daily: null, themes: ['endgame', 'check'] },
       { id: 'pz006', fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R b KQkq - 0 4', moves_uci: 'f6g4 c4f7 e8f7 f3g5', rating: 1400, rd: 75, pop: 91, nb: 840, daily: null, themes: ['fork', 'sacrifice'] },
-      { id: 'pz007', fen: '6k1/5ppp/8/8/8/8/5PPP/2R3K1 b - - 0 1', moves_uci: 'g8f8 c1c8', rating: 800, rd: 65, pop: 94, nb: 2100, daily: null, themes: ['backRankMate', 'mateIn1'] },
+      { id: 'pz007', fen: '3r2k1/5ppp/8/8/8/8/5PPP/2R3K1 b - - 0 1', moves_uci: 'd8c8 c1c8', rating: 800, rd: 65, pop: 94, nb: 2100, daily: null, themes: ['backRankMate', 'mateIn1'] },
       { id: 'pz008', fen: '5rk1/5ppp/8/8/8/8/4QPPP/6K1 b - - 0 1', moves_uci: 'f8e8 e2e8', rating: 950, rd: 70, pop: 89, nb: 1100, daily: null, themes: ['backRankMate', 'mateIn1'] },
       { id: 'pz009', fen: '4k3/8/8/8/8/8/4R3/4K3 b - - 0 1', moves_uci: 'e8d8 e2d2', rating: 1000, rd: 80, pop: 84, nb: 420, daily: null, themes: ['endgame', 'skewer'] },
+      { id: 'pz010', fen: '3r1rk1/5ppp/8/8/8/8/4QPPP/4R1K1 b - - 0 1', moves_uci: 'd8d2 e2e8 f8e8 e1e8', rating: 1350, rd: 75, pop: 93, nb: 900, daily: null, themes: ['backRankMate', 'mateIn2', 'sacrifice'] },
+      { id: 'pz011', fen: '5rk1/5ppp/8/8/8/2Q5/5PPP/4R1K1 b - - 0 1', moves_uci: 'f8a8 c3c8 a8c8 e1e8', rating: 1450, rd: 75, pop: 92, nb: 750, daily: null, themes: ['backRankMate', 'mateIn2', 'sacrifice'] },
     ];
 
     const insertPuzzle = db.prepare(`
@@ -332,7 +335,8 @@ export function seedDev(db) {
 
     let validPuzzles = 0;
     for (const p of candidatePuzzles) {
-      if (!validatePuzzle(p.fen, p.moves_uci)) continue;
+      const check = validatePuzzleData({ fen: p.fen, moves_uci: p.moves_uci, themes: p.themes });
+      if (!check.valid) continue;
       insertPuzzle.run(p.id, p.fen, p.moves_uci, p.rating, p.rd, p.pop, p.nb, p.daily);
       for (const tName of p.themes) {
         insertTheme.run(tName);
@@ -341,8 +345,8 @@ export function seedDev(db) {
       }
       validPuzzles++;
     }
-    if (validPuzzles < 8) {
-      throw new Error(`Expected at least 8 valid puzzles, got ${validPuzzles}`);
+    if (validPuzzles < 10) {
+      throw new Error(`Expected at least 10 valid puzzles, got ${validPuzzles}`);
     }
 
     // User awards

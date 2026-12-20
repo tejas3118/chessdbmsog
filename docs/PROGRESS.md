@@ -11,7 +11,7 @@
 - [x] 8. Multiplayer client
 - [x] 9. Archive / leaderboard
 - [x] 10. Friends / notifications
-- [ ] 11. Puzzles
+- [x] 11. Puzzles
 - [ ] 12. Clubs
 - [ ] 13. Bots + analysis
 - [ ] 14. Tournaments + admin

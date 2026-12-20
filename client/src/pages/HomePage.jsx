@@ -68,11 +68,16 @@ export function HomePage() {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Tactical Puzzles</h3>
           <p style={{ color: 'var(--text-secondary)' }}>
-            Rated tactical puzzles and daily challenges are coming in Phase 11.
+            Sharpen your tactics with rated puzzles and the daily challenge.
           </p>
-          <Link to="/settings" className="btn btn-primary">
-            Customize Board &amp; Settings
-          </Link>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Link to="/puzzles" className="btn btn-primary">
+              Rated Puzzles
+            </Link>
+            <Link to="/puzzles/daily" className="btn btn-secondary">
+              Daily Puzzle
+            </Link>
+          </div>
         </div>
       </section>
     </div>

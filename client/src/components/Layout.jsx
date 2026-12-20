@@ -63,7 +63,7 @@ export function Layout() {
     { label: 'Archive', to: '/games/archive', enabled: true },
     { label: 'Leaderboard', to: '/leaderboard', enabled: true },
     { label: 'Friends', to: '/friends', enabled: true },
-    { label: 'Puzzles', to: '/puzzles', enabled: false },
+    { label: 'Puzzles', to: '/puzzles', enabled: true },
     { label: 'Profile', to: user ? `/member/${user.username}` : '/login', enabled: true },
     { label: 'Settings', to: '/settings', enabled: true },
   ];
