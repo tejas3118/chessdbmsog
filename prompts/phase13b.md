@@ -1,0 +1,12 @@
+Phase 13b only: play vs computer bots. Reuse src/engine/stockfish.js from 13a.
+Read PROJECT_RULES.md, docs/PROGRESS.md, requirements/02_FEATURES/play.md (bots part), the bots/bot_categories/games/moves tables, and gameService.
+
+SERVER
+- GET /api/bots: categories with bots (name, elo, quote).
+- POST /api/games/bot {bot_id, color: white|black|random, time_control_id?}: creates an UNRATED game with bot_id set and the human in the correct colour slot (the other colour NULL, as the schema requires). Bot games' clocks are NOT enforced by the server; record this in docs/DECISIONS.md; if no time control was chosen, use a default existing one.
+- POST /api/games/:id/bot-move {from,to,promotion}: the human's move; validated with chess.js, must be the human's turn, game must be a bot game owned by the user. POST /api/games/:id/bot-reply {uci}: the bot's move, only accepted when it is the bot's turn (accepted from the client because bot games are unrated; note this in DECISIONS.md). Both write moves + games in one transaction, detect game end (checkmate, stalemate, repetition, fifty-move, insufficient material) and finish through the SAME finish path with NO rating changes. POST /api/games/:id/resign for bot games.
+CLIENT
+- /play/computer: bot cards grouped by category with elo and quote, colour choice, optional timer (client-side display only), Start. The bot's move comes from the Stockfish wrapper; map bot elo to strength (UCI_LimitStrength + UCI_Elo where supported, Skill Level / movetime / depth for weaker bots) and document the mapping in docs/DECISIONS.md; add a small think delay so replies feel natural. Show the bot quote at start and end. Buttons: Undo (takes back the last full move pair, locally and on the server), Hint (highlights the engine's best move for the human), Resign, Rematch. Game over modal as in multiplayer.
+TESTS (server): bot game creation sets colour slots and is unrated; wrong-turn and illegal moves rejected; bot-reply rejected on the human's turn; finishing a bot game changes no ratings; a user cannot move in someone else's bot game.
+VERIFY IN A REAL BROWSER with screenshots: start a game vs the weakest bot, play several moves, see replies; resign; check the game appears in /games/archive and replay. Do not claim it works without this.
+Update docs/PROGRESS.md. Do not start 13c.

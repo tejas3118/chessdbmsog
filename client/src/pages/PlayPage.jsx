@@ -185,6 +185,9 @@ export function PlayPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
         <h1 style={{ margin: 0 }}>Play Online</h1>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <Link to="/play/computer" className="btn btn-secondary">
+            Play Bots
+          </Link>
           <Link to="/play/local" className="btn btn-secondary">
             Local 2P Board
           </Link>

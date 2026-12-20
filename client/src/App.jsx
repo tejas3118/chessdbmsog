@@ -13,6 +13,7 @@ import { LeaderboardPage } from './pages/LeaderboardPage.jsx';
 import { LiveGamePage } from './pages/LiveGamePage.jsx';
 import { LocalPlayPage } from './pages/LocalPlayPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { PlayComputerPage } from './pages/PlayComputerPage.jsx';
 import { PlayPage } from './pages/PlayPage.jsx';
 import { ProfilePage } from './pages/ProfilePage.jsx';
 import { PuzzlesPage } from './pages/PuzzlesPage.jsx';
@@ -49,6 +50,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <PlayPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/play/computer"
+            element={
+              <ProtectedRoute>
+                <PlayComputerPage />
               </ProtectedRoute>
             }
           />

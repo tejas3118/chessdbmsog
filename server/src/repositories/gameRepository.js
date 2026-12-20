@@ -40,6 +40,54 @@ export function createGameRepository(db) {
       return this.findGameRow(Number(res.lastInsertRowid));
     },
 
+    createBotGame({
+      whiteUserId,
+      blackUserId,
+      botId,
+      timeControlId,
+      initialFen,
+      whiteTimeMs,
+      blackTimeMs,
+    }) {
+      const res = db
+        .prepare(
+          `INSERT INTO games (
+             white_user_id, black_user_id, bot_id, time_control_id, is_rated,
+             status, initial_fen, current_fen, pgn, white_time_ms, black_time_ms
+           )
+           VALUES (?, ?, ?, ?, 0, 'active', ?, ?, '', ?, ?)`
+        )
+        .run(
+          whiteUserId ?? null,
+          blackUserId ?? null,
+          botId,
+          timeControlId,
+          initialFen,
+          initialFen,
+          whiteTimeMs,
+          blackTimeMs
+        );
+      return this.findGameRow(Number(res.lastInsertRowid));
+    },
+
+    undoBotMoves({ gameId, minPlyToKeep, fenAfter, pgn }) {
+      const tx = db.transaction(() => {
+        db.prepare(`DELETE FROM moves WHERE game_id = ? AND ply > ?`).run(
+          gameId,
+          minPlyToKeep
+        );
+        db.prepare(
+          `UPDATE games
+           SET current_fen = ?,
+               pgn = ?,
+               last_move_at = datetime('now'),
+               version = version + 1
+           WHERE id = ? AND status = 'active'`
+        ).run(fenAfter, pgn, gameId);
+      });
+      tx();
+    },
+
     findGameRow(gameId) {
       return db.prepare(`SELECT * FROM games WHERE id = ?`).get(gameId);
     },

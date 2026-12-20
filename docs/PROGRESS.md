@@ -13,6 +13,6 @@
 - [x] 10. Friends / notifications
 - [x] 11. Puzzles
 - [x] 12. Clubs
-- [ ] 13. Bots + analysis (13a Stockfish + /analysis done)
+- [ ] 13. Bots + analysis (13a Stockfish + /analysis done; 13b Play vs Bots done)
 - [ ] 14. Tournaments + admin
 - [ ] 15. Final report

@@ -1,7 +1,102 @@
 import { Router } from 'express';
+import { z } from 'zod';
+import { validateBody } from '../middleware/validate.js';
 
-export function createGameRoutes({ gameService, authMiddleware }) {
+const createBotGameSchema = z.object({
+  bot_id: z.number().int().positive(),
+  color: z.enum(['white', 'black', 'random']).default('random'),
+  time_control_id: z.number().int().positive().nullable().optional(),
+});
+
+const botMoveSchema = z.object({
+  from: z.string().length(2),
+  to: z.string().length(2),
+  promotion: z.enum(['q', 'r', 'b', 'n']).optional(),
+});
+
+const botReplySchema = z.object({
+  uci: z.string().trim().min(4).max(5),
+});
+
+export function createGameRoutes({ gameService, botService, authMiddleware }) {
   const router = Router();
+
+  router.post(
+    '/bot',
+    authMiddleware.requireAuth,
+    validateBody(createBotGameSchema),
+    (req, res, next) => {
+      try {
+        const data = botService.createBotGame({
+          userId: req.user.id,
+          ...req.validatedBody,
+        });
+        res.status(201).json(data);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/:id/bot-move',
+    authMiddleware.requireAuth,
+    validateBody(botMoveSchema),
+    (req, res, next) => {
+      try {
+        const data = botService.playHumanMove({
+          gameId: req.params.id,
+          userId: req.user.id,
+          ...req.validatedBody,
+        });
+        res.json(data);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/:id/bot-reply',
+    authMiddleware.requireAuth,
+    validateBody(botReplySchema),
+    (req, res, next) => {
+      try {
+        const data = botService.playBotReply({
+          gameId: req.params.id,
+          userId: req.user.id,
+          uci: req.validatedBody.uci,
+        });
+        res.json(data);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post('/:id/bot-undo', authMiddleware.requireAuth, (req, res, next) => {
+    try {
+      const data = botService.undoMovePair({
+        gameId: req.params.id,
+        userId: req.user.id,
+      });
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/:id/resign', authMiddleware.requireAuth, (req, res, next) => {
+    try {
+      const data = botService.resignBotGame({
+        gameId: req.params.id,
+        userId: req.user.id,
+      });
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get('/archive', authMiddleware.optionalAuth, (req, res, next) => {
     try {
