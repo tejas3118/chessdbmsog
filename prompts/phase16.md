@@ -1,0 +1,11 @@
+Phase 16 only: no new features.
+Read PROJECT_RULES.md, docs/PROGRESS.md, docs/DECISIONS.md, docs/SYLLABUS_MAP.md, docs/SCHEMA_NOTES.md.
+
+1. Security pass: confirm no secrets in the repo or git history (search `git log -p` for SESSION_SECRET and .env contents); confirm every protected route has an auth test; error format consistent; helmet, CORS, rate limits, cookie flags; run `npm audit` in server and client and report (do not force-upgrade blindly).
+2. Consistency pass: `npm run db:reset && npm test` in server and client; fix flaky tests; remove dead code and unused dependencies; `npm run db:check` prints OK after playing a game.
+3. Syllabus check: run npm run docs:check-map and update docs/SYLLABUS_MAP.md so that every row also names the part of the RUNNING APP where the topic is used (e.g. ACID -> game finish transaction in gameService; validation-based concurrency -> rating version check; triggers -> user auto-ratings; views -> v_leaderboard on the leaderboard page).
+4. Create docs/DBMS_REPORT_PACK.md: (a) problem statement and scope (from requirements/); (b) ER diagram and relational schema (link to the existing docs); (c) normalization summary; (d) constraints, triggers, views and why; (e) 10 best queries with real output on the seed; (f) transaction/ACID and concurrency demo outputs (paste real output); (g) index demo before/after; (h) a screenshots checklist listing the exact screens to capture; (i) limitations and future work (Glicko-2, SQLite vs PostgreSQL/MySQL and GRANT/REVOKE, server-side engine).
+5. README.md: final setup (clone, copy server/.env.example to server/.env and generate a SESSION_SECRET, npm install in server and client, npm run db:reset, optional puzzle import, run both servers), seeded demo accounts (dev password only), folder structure, license and attribution section (Lichess puzzle database CC0, chess piece assets and sounds used and their licences, libraries).
+6. Add a root package.json script or documented commands to start server and client together.
+
+DONE WHEN: following ONLY the README in a fresh clone in a temp folder gives a working app (simulate it and list anything you could not verify). Update docs/PROGRESS.md.

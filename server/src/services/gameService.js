@@ -705,7 +705,6 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
     handleSocketDisconnect,
     bootRecovery,
     getGame,
-    getGame,
     getArchive({ username, time_class, result, opponent, cursor, limit }) {
       const target = userRepo.findByUsername(username);
       if (!target || target.account_status === 'closed') {

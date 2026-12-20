@@ -69,7 +69,6 @@ export function formatScore(line) {
   return line.scoreCp > 0 ? `+${pawns}` : pawns;
 }
 
-export const formatEvalScore = formatScore;
 
 export function getPositionStatus(fen) {
   const chess = new Chess(fen);

@@ -1,43 +1,43 @@
 Purpose: Maps every DBMS syllabus topic (Modules 1, 2, and 3) to concrete files and sections in the ChessDB repository.
 Serves as a quick-reference index for project reviews and viva preparation.
 
-| Module | Topic | Where Demonstrated (File + Section) |
-|---|---|---|
-| Module 1 | Purpose of database system | [README.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/README.md) (Description); replaces flat/ad-hoc game storage with persistent, constraint-checked relational data |
-| Module 1 | Data abstraction & views of data | [001_core.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/src/db/migrations/001_core.sql) (`v_user_game_stats`, `v_leaderboard` = view level; tables = logical; SQLite file = physical) |
-| Module 1 | Database languages (DDL, DML, DCL, TCL) | DDL: `server/src/db/migrations/*.sql`; DML: `seed_reference.js`, `seed_dev.js`; DCL: app-level `users.role` + `staff_profiles` (SQLite has no `GRANT`); TCL: `db.transaction()` in `migrate.js`, `seed_dev.js` |
-| Module 1 | Database engine | SQLite via `better-sqlite3` in [connection.js](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/src/db/connection.js) (`WAL` mode + `foreign_keys=ON`) |
-| Module 1 | Three-schema architecture | External: `v_user_game_stats`, `v_leaderboard` & future API DTOs; Conceptual: 30 normalized tables in `migrations/`; Internal: `server/data/chess.db` + B-tree indexes |
-| Module 1 | Users and administrators | `users.role` (`user`, `moderator`, `admin`), `staff_profiles` in [001_core.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/src/db/migrations/001_core.sql) |
-| Module 1 | Evolution of data models | Relational model chosen over hierarchical/network/NoSQL for strict FK/CHECK integrity across games, moves, ratings, and tournaments ([RELATIONAL_MODEL.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/RELATIONAL_MODEL.md)) |
-| Module 1 | Structure of relational DB | Relations, tuples, attributes, and domains in [RELATIONAL_MODEL.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/RELATIONAL_MODEL.md) |
-| Module 1 | Codd's Rule 0 (Foundation) | Meets: SQLite manages all data relationally via SQL |
-| Module 1 | Codd's Rule 1 (Information) | Meets: all data (including `schema_migrations`) stored as values in tables |
-| Module 1 | Codd's Rule 2 (Guaranteed Access) | Meets: every atomic value accessible via `(table, PK, column)` |
-| Module 1 | Codd's Rule 3 (Systematic NULLs) | Meets: SQLite distinguishes `NULL` from `0`/`''` (`title`, `ended_at`, `bot_id`) |
-| Module 1 | Codd's Rule 4 (Active Online Catalog) | Meets: `sqlite_master` & `PRAGMA table_info()` queried via SQL (used in `seed.js`/`check.js`) |
-| Module 1 | Codd's Rule 5 (Comprehensive Data Sublanguage) | Meets: SQLite SQL supports DDL, DML, views, integrity constraints, and transactions |
-| Module 1 | Codd's Rule 6 (View Updating) | Partial: SQLite views (`v_leaderboard`) are read-only unless `INSTEAD OF` triggers are added |
-| Module 1 | Codd's Rule 7 (High-level Insert/Update/Delete) | Meets: set-oriented `INSERT`, `UPDATE`, `DELETE` in seeds and migrations |
-| Module 1 | Codd's Rule 8 (Physical Data Independence) | Meets: indexes (`idx_games_*`) and `WAL` mode can change without altering SQL queries |
-| Module 1 | Codd's Rule 9 (Logical Data Independence) | Partial: views (`v_user_game_stats`) shield queries from schema changes; base table splits still affect repositories |
-| Module 1 | Codd's Rule 10 (Integrity Independence) | Meets: `CHECK`, `UNIQUE`, `PRIMARY KEY`, `FOREIGN KEY`, and triggers live in `migrations/*.sql` |
-| Module 1 | Codd's Rule 11 (Distribution Independence) | Not met: SQLite is a single-node embedded database |
-| Module 1 | Codd's Rule 12 (Nonsubversion Rule) | Meets: no low-level record API bypasses `CHECK` or `FOREIGN KEY` constraints |
-| Module 1 | Schema, keys, schema diagrams | [RELATIONAL_MODEL.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/RELATIONAL_MODEL.md) (Relation Schemas + Keys) & [ER_DIAGRAM.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/ER_DIAGRAM.md) |
-| Module 1 | Relational query languages | [RELATIONAL_ALGEBRA.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/RELATIONAL_ALGEBRA.md) (Procedural vs. Declarative + TRC) |
-| Module 1 | Relational algebra (fundamental & extended) | [RELATIONAL_ALGEBRA.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/RELATIONAL_ALGEBRA.md) (Q1–Q14: $\sigma, \pi, \rho, \cup, -, \cap, \times, \bowtie, \bowtie_\theta, \text{⟕}, \gamma, \leftarrow, \div$) |
-| Module 2 | Database design process | `requirements/03_DB_ENTITIES.md` -> [ER_DIAGRAM.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/ER_DIAGRAM.md) -> [RELATIONAL_MODEL.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/RELATIONAL_MODEL.md) -> `migrations/*.sql` |
-| Module 2 | ER model & complex attributes | [ER_DIAGRAM.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/ER_DIAGRAM.md) (ER Concepts: simple, composite, multivalued, derived) |
-| Module 2 | Mapping cardinality & types of attributes | [ER_DIAGRAM.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/ER_DIAGRAM.md) (1:1, 1:N, N:M; total/partial participation) |
-| Module 2 | Removing redundant attributes | [ER_DIAGRAM.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/ER_DIAGRAM.md) (Removed stored W/D/L counters in favor of `v_user_game_stats`) |
-| Module 2 | Reducing ER to relational schemas | [ER_DIAGRAM.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/ER_DIAGRAM.md) (6-step reduction summary) |
-| Module 2 | Specialization, generalization, aggregation | [ER_DIAGRAM.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/ER_DIAGRAM.md) (`staff_profiles`, `games` human/bot, `tournament_players` -> `tournament_games`) |
-| Module 2 | ER design issues | [ER_DIAGRAM.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/ER_DIAGRAM.md) (Entity vs. Attribute & Entity vs. Relationship) |
-| Module 2 | Atomic domain & 1NF, 2NF, 3NF, BCNF | [NORMALIZATION.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/NORMALIZATION.md) (6-table analysis + 4 lossless walkthroughs) |
-| Module 2 | Denormalization advantages | [NORMALIZATION.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/NORMALIZATION.md) (Deliberate Denormalizations table) |
-| Module 3 | Advanced SQL (joins, subqueries, CTEs, window functions) | [SAMPLE_QUERIES.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/SAMPLE_QUERIES.sql) (Q1–Q30: set ops, NULLs, aggregates, nested subqueries, `RANK`, `LAG`, CTEs) |
-| Module 3 | Views, triggers, and integrity assertions | [SAMPLE_QUERIES.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/SAMPLE_QUERIES.sql) (Q24–Q26), [TRIGGERS.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/TRIGGERS.md), [INTEGRITY_DEMOS.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/INTEGRITY_DEMOS.sql) & [integrity.test.js](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/tests/integrity.test.js) |
-| Module 3 | Authorization & DCL (`GRANT`/`REVOKE`) | [AUTHORIZATION.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/AUTHORIZATION.sql) (illustrative roles `app_player`, `app_moderator`, `app_admin` + app-layer note) |
-| Module 3 | Transactions, ACID, concurrency control & locking | [TRANSACTIONS_CONCURRENCY.md](file:///c:/chesscom%20clone%20dbms/chessdbmsog/docs/TRANSACTIONS_CONCURRENCY.md) (sections a–g), [demo-acid.js](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/scripts/demo-acid.js), [demo-concurrency.js](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/scripts/demo-concurrency.js) |
-| Module 3 | Indexing & query execution plans (`EXPLAIN QUERY PLAN`) | [001_core.sql](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/src/db/migrations/001_core.sql) (indexes) & [demo-index.js](file:///c:/chesscom%20clone%20dbms/chessdbmsog/server/scripts/demo-index.js) (100k-row before/after benchmark) |
+| Module | Topic | Where Demonstrated (File + Section) | Running app or demonstration |
+|---|---|---|---|
+| Module 1 | Purpose of database system | [README.md](../README.md) (Description); replaces flat/ad-hoc game storage with persistent, constraint-checked relational data | Home and archive load persisted game history through the API |
+| Module 1 | Data abstraction & views of data | [001_core.sql](../server/src/db/migrations/001_core.sql) (`v_user_game_stats`, `v_leaderboard` = view level; tables = logical; SQLite file = physical) | Leaderboard page reads v_leaderboard through leaderboardRepository |
+| Module 1 | Database languages (DDL, DML, DCL, TCL) | DDL: `server/src/db/migrations/*.sql`; DML: `seed_reference.js`, `seed_dev.js`; DCL: app-level `users.role` + `staff_profiles` (SQLite has no `GRANT`); TCL: `db.transaction()` in `migrate.js`, `seed_dev.js` | Setup migrations, seed scripts, admin role changes and game-finish transactions |
+| Module 1 | Database engine | SQLite via `better-sqlite3` in [connection.js](../server/src/db/connection.js) (`WAL` mode + `foreign_keys=ON`) | Server connection powers every API request with SQLite WAL and foreign keys |
+| Module 1 | Three-schema architecture | External: `v_user_game_stats`, `v_leaderboard` & future API DTOs; Conceptual: 30 normalized tables in `migrations/`; Internal: `server/data/chess.db` + B-tree indexes | Profile statistics expose views over stored games and ratings |
+| Module 1 | Users and administrators | `users.role` (`user`, `moderator`, `admin`), `staff_profiles` in [001_core.sql](../server/src/db/migrations/001_core.sql) | Admin users page assigns roles enforced by requireRole |
+| Module 1 | Evolution of data models | Relational model chosen over hierarchical/network/NoSQL for strict FK/CHECK integrity across games, moves, ratings, and tournaments ([RELATIONAL_MODEL.md](../docs/RELATIONAL_MODEL.md)) | Game archive joins relational games, users and time controls |
+| Module 1 | Structure of relational DB | Relations, tuples, attributes, and domains in [RELATIONAL_MODEL.md](../docs/RELATIONAL_MODEL.md) | Profile and archive retrieve rows by primary and foreign keys |
+| Module 1 | Codd's Rule 0 (Foundation) | Meets: SQLite manages all data relationally via SQL | All game and profile pages retrieve data through SQL |
+| Module 1 | Codd's Rule 1 (Information) | Meets: all data (including `schema_migrations`) stored as values in tables | Game moves store values in keyed relations |
+| Module 1 | Codd's Rule 2 (Guaranteed Access) | Meets: every atomic value accessible via `(table, PK, column)` | Replay loads moves by game ID and ply |
+| Module 1 | Codd's Rule 3 (Systematic NULLs) | Meets: SQLite distinguishes `NULL` from `0`/`''` (`title`, `ended_at`, `bot_id`) | Archive handles nullable bot and player IDs |
+| Module 1 | Codd's Rule 4 (Active Online Catalog) | Meets: `sqlite_master` & `PRAGMA table_info()` queried via SQL (used in `seed.js`/`check.js`) | Database checks inspect sqlite_master and PRAGMA metadata |
+| Module 1 | Codd's Rule 5 (Comprehensive Data Sublanguage) | Meets: SQLite SQL supports DDL, DML, views, integrity constraints, and transactions | API repositories use SQL for reads and writes; migrations define schema |
+| Module 1 | Codd's Rule 6 (View Updating) | Partial: SQLite views (`v_leaderboard`) are read-only unless `INSTEAD OF` triggers are added | Leaderboard reads the view; updates go through base tables |
+| Module 1 | Codd's Rule 7 (High-level Insert/Update/Delete) | Meets: set-oriented `INSERT`, `UPDATE`, `DELETE` in seeds and migrations | Admin moderation updates users, reports and sessions in transactions |
+| Module 1 | Codd's Rule 8 (Physical Data Independence) | Meets: indexes (`idx_games_*`) and `WAL` mode can change without altering SQL queries | Archive queries use indexes without changing API fields |
+| Module 1 | Codd's Rule 9 (Logical Data Independence) | Partial: views (`v_user_game_stats`) shield queries from schema changes; base table splits still affect repositories | Profile stats view shields the API from aggregation details |
+| Module 1 | Codd's Rule 10 (Integrity Independence) | Meets: `CHECK`, `UNIQUE`, `PRIMARY KEY`, `FOREIGN KEY`, and triggers live in `migrations/*.sql` | Game creation and move triggers enforce constraints |
+| Module 1 | Codd's Rule 11 (Distribution Independence) | Not met: SQLite is a single-node embedded database | Single SQLite database serves the running app; distribution is a limitation |
+| Module 1 | Codd's Rule 12 (Nonsubversion Rule) | Meets: no low-level record API bypasses `CHECK` or `FOREIGN KEY` constraints | All writes use SQLite constraints and foreign keys |
+| Module 1 | Schema, keys, schema diagrams | [RELATIONAL_MODEL.md](../docs/RELATIONAL_MODEL.md) (Relation Schemas + Keys) & [ER_DIAGRAM.md](../docs/ER_DIAGRAM.md) | Archive and profile use keyed game and user relations |
+| Module 1 | Relational query languages | [RELATIONAL_ALGEBRA.md](../docs/RELATIONAL_ALGEBRA.md) (Procedural vs. Declarative + TRC) | Leaderboard and archive repositories execute declarative SQL |
+| Module 1 | Relational algebra (fundamental & extended) | [RELATIONAL_ALGEBRA.md](../docs/RELATIONAL_ALGEBRA.md) (Q1–Q14: $\sigma, \pi, \rho, \cup, -, \cap, \times, \bowtie, \bowtie_\theta, \text{⟕}, \gamma, \leftarrow, \div$) | Archive and leaderboard joins demonstrate relational operations |
+| Module 2 | Database design process | `requirements/03_DB_ENTITIES.md` -> [ER_DIAGRAM.md](../docs/ER_DIAGRAM.md) -> [RELATIONAL_MODEL.md](../docs/RELATIONAL_MODEL.md) -> `migrations/*.sql` | Game creation follows the ER-to-schema design |
+| Module 2 | ER model & complex attributes | [ER_DIAGRAM.md](../docs/ER_DIAGRAM.md) (ER Concepts: simple, composite, multivalued, derived) | Puzzle themes and game positions use structured relational data |
+| Module 2 | Mapping cardinality & types of attributes | [ER_DIAGRAM.md](../docs/ER_DIAGRAM.md) (1:1, 1:N, N:M; total/partial participation) | Club membership and puzzle themes demonstrate relationship cardinality |
+| Module 2 | Removing redundant attributes | [ER_DIAGRAM.md](../docs/ER_DIAGRAM.md) (Removed stored W/D/L counters in favor of `v_user_game_stats`) | Profile statistics derive results from games |
+| Module 2 | Reducing ER to relational schemas | [ER_DIAGRAM.md](../docs/ER_DIAGRAM.md) (6-step reduction summary) | Club membership joins implement the ER mapping |
+| Module 2 | Specialization, generalization, aggregation | [ER_DIAGRAM.md](../docs/ER_DIAGRAM.md) (`staff_profiles`, `games` human/bot, `tournament_players` -> `tournament_games`) | Staff profiles and human/bot games model specialization |
+| Module 2 | ER design issues | [ER_DIAGRAM.md](../docs/ER_DIAGRAM.md) (Entity vs. Attribute & Entity vs. Relationship) | Club membership and time controls avoid repeated attributes |
+| Module 2 | Atomic domain & 1NF, 2NF, 3NF, BCNF | [NORMALIZATION.md](../docs/NORMALIZATION.md) (6-table analysis + 4 lossless walkthroughs) | Moves and ratings use composite keys; normalization examples document decompositions |
+| Module 2 | Denormalization advantages | [NORMALIZATION.md](../docs/NORMALIZATION.md) (Deliberate Denormalizations table) | Live board reads games.current_fen alongside stored moves |
+| Module 3 | Advanced SQL (joins, subqueries, CTEs, window functions) | [SAMPLE_QUERIES.sql](../docs/SAMPLE_QUERIES.sql) (Q1–Q30: set ops, NULLs, aggregates, nested subqueries, `RANK`, `LAG`, CTEs) | Leaderboard and archive use joins and window functions; admin stats use aggregates |
+| Module 3 | Views, triggers, and integrity assertions | [SAMPLE_QUERIES.sql](../docs/SAMPLE_QUERIES.sql) (Q24–Q26), [TRIGGERS.md](../docs/TRIGGERS.md), [INTEGRITY_DEMOS.sql](../docs/INTEGRITY_DEMOS.sql) & [integrity.test.js](../server/tests/integrity.test.js) | User creation triggers ratings; leaderboard uses v_leaderboard; game moves enforce integrity |
+| Module 3 | Authorization & DCL (`GRANT`/`REVOKE`) | [AUTHORIZATION.sql](../docs/AUTHORIZATION.sql) (illustrative roles `app_player`, `app_moderator`, `app_admin` + app-layer note) | Admin and moderator pages enforce roles via requireRole; SQL DCL is illustrative |
+| Module 3 | Transactions, ACID, concurrency control & locking | [TRANSACTIONS_CONCURRENCY.md](../docs/TRANSACTIONS_CONCURRENCY.md) (sections a–g), [demo-acid.js](../server/scripts/demo-acid.js), [demo-concurrency.js](../server/scripts/demo-concurrency.js) | Game finish transaction and rating version check in gameRepository; concurrency demo |
+| Module 3 | Indexing & query execution plans (`EXPLAIN QUERY PLAN`) | [001_core.sql](../server/src/db/migrations/001_core.sql) (indexes) & [demo-index.js](../server/scripts/demo-index.js) (100k-row before/after benchmark) | Game archive pagination uses indexes; demo:index compares query plans |

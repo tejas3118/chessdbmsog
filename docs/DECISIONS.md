@@ -46,3 +46,6 @@ Saving replaces the existing review and updates all move classifications in one 
   - `1300 <= elo < 1650` (e.g. RookBot 1450): `UCI_LimitStrength = true`, `UCI_Elo = elo`, `depth = 6`, `thinkDelay = 500ms`
   - `1650 <= elo < 2000` (e.g. QueenBot 1850): `UCI_LimitStrength = true`, `UCI_Elo = elo`, `depth = 8`, `thinkDelay = 550ms`
   - `elo >= 2000` (e.g. GrandBot 2200): `UCI_LimitStrength = true`, `UCI_Elo = elo`, `depth = 10`, `thinkDelay = 600ms`
+
+
+npm audit: 4 client advisories (vite/esbuild dev server, react-router). Fixes need major upgrades, deferred to polish phase. Low risk for a local project.
