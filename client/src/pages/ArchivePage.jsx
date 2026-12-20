@@ -186,6 +186,7 @@ export function ArchivePage() {
                 <Link to={`/game/${g.id}/replay`} className="btn btn-secondary">
                   Replay
                 </Link>
+                <Link to={`/game/${g.id}/review`} className="btn btn-primary">Review</Link>
               </div>
             ))}
           </div>

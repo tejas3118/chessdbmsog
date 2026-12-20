@@ -509,7 +509,7 @@ export function LiveGamePage() {
           gameOver={gameOver}
           ratingDelta={ratingDelta}
           onNewGame={() => navigate('/play')}
-          onReview={() => navigate(`/game/${gameId}/replay`)}
+          onReview={() => navigate(`/game/${gameId}/review`)}
           onRematch={myColor ? handleRematch : null}
           rematchLabel={
             rematchOfferFromOpp

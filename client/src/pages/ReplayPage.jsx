@@ -92,6 +92,7 @@ export function ReplayPage() {
         <Link to="/games/archive" className="btn btn-secondary">
           Back to Archive
         </Link>
+        {game.status === 'finished' && <Link to={`/game/${game.id}/review`} className="btn btn-primary">Review</Link>}
       </div>
     );
   }

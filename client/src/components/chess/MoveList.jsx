@@ -120,7 +120,7 @@ export function MoveList({ history, viewPly, onSelectPly }) {
                   fontWeight: viewPly === p.white.ply ? 700 : 500,
                 }}
               >
-                {p.white.san}
+                {p.white.san}{p.white.classification && <small className="review-badge">{p.white.classification}</small>}
               </button>
               {p.black ? (
                 <button
@@ -141,7 +141,7 @@ export function MoveList({ history, viewPly, onSelectPly }) {
                     fontWeight: viewPly === p.black.ply ? 700 : 500,
                   }}
                 >
-                  {p.black.san}
+                  {p.black.san}{p.black.classification && <small className="review-badge">{p.black.classification}</small>}
                 </button>
               ) : (
                 <span />

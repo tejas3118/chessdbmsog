@@ -21,6 +21,8 @@ export function GameBoard({
   lastMove = null,
   checkSquare = null,
   hintSquare = null,
+  bestMove = null,
+  reviewBadge = null,
   readOnly = false,
   preferences = null,
   getLegalTargets,
@@ -131,10 +133,26 @@ export function GameBoard({
         customLightSquareStyle={{ backgroundColor: theme.light }}
         customDarkSquareStyle={{ backgroundColor: theme.dark }}
         customSquareStyles={customSquareStyles}
+        customArrows={bestMove && /^[a-h][1-8][a-h][1-8]/.test(bestMove) ? [[bestMove.slice(0, 2), bestMove.slice(2, 4), 'rgba(40, 190, 100, 0.85)']] : []}
         onPieceDrop={handlePieceDrop}
         onSquareClick={handleSquareClick}
         animationDuration={180}
       />
+      {reviewBadge && /^[a-h][1-8]$/.test(reviewBadge.square) && (
+        <span
+          aria-label={reviewBadge.label}
+          title={reviewBadge.label}
+          style={{
+            position: 'absolute',
+            left: `${(orientation === 'white' ? reviewBadge.square.charCodeAt(0) - 97 : 104 - reviewBadge.square.charCodeAt(0)) * 12.5 + 11}%`,
+            top: `${(orientation === 'white' ? 8 - Number(reviewBadge.square[1]) : Number(reviewBadge.square[1]) - 1) * 12.5}%`,
+            transform: 'translate(-50%, -15%)', zIndex: 5, pointerEvents: 'none',
+            width: 24, height: 24, borderRadius: '50%', background: reviewBadge.color,
+            color: '#fff', border: '2px solid #fff', display: 'grid', placeItems: 'center',
+            fontSize: 13, lineHeight: 1, fontWeight: 800, boxShadow: '0 1px 3px #0006',
+          }}
+        >{reviewBadge.symbol}</span>
+      )}
 
       {pendingPromo && (
         <div

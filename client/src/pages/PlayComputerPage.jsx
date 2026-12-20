@@ -560,7 +560,7 @@ export function PlayComputerPage() {
           }}
           onRematch={handleStart}
           rematchLabel="Rematch"
-          onReview={() => navigate(`/game/${activeGame.id}/replay`)}
+          onReview={() => navigate(`/game/${activeGame.id}/review`)}
           onClose={() => setModalDismissed(true)}
         />
       )}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import { GameBoard } from '../components/chess/GameBoard.jsx';
+import { EvalBar } from '../components/chess/EvalBar.jsx';
 import { MoveList } from '../components/chess/MoveList.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { createStockfishEngine } from '../engine/stockfish.js';
@@ -356,52 +357,7 @@ export function AnalysisPage() {
             alignItems: 'start',
           }}
         >
-          {/* Vertical Eval Bar */}
-          <div
-            aria-label={`Evaluation ${evalBarLabel}`}
-            title={`Eval: ${evalBarLabel}`}
-            style={{
-              position: 'relative',
-              height: 460,
-              width: 34,
-              borderRadius: 4,
-              overflow: 'hidden',
-              border: '1px solid var(--border)',
-              display: 'flex',
-              flexDirection: 'column',
-              background: '#171614',
-            }}
-          >
-            <div
-              style={{
-                height: `${100 - whitePct}%`,
-                background: '#22211e',
-                transition: 'height 0.25s ease',
-              }}
-            />
-            <div
-              style={{
-                height: `${whitePct}%`,
-                background: '#f3f1ed',
-                transition: 'height 0.25s ease',
-              }}
-            />
-            <span
-              data-testid="eval-bar-label"
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                ...(whitePct >= 50 ? { bottom: 6, color: '#1b1a17' } : { top: 6, color: '#f3f1ed' }),
-                fontSize: '0.68rem',
-                fontWeight: 800,
-                textAlign: 'center',
-                pointerEvents: 'none',
-              }}
-            >
-              {evalBarLabel}
-            </span>
-          </div>
+          <EvalBar whitePct={whitePct} label={evalBarLabel} />
 
           <div className="grid" style={{ gap: '0.75rem' }}>
             <GameBoard

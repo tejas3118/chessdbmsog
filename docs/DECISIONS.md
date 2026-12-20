@@ -1,5 +1,23 @@
 # Architecture & Design Decisions
 
+## Phase 13c: Game review
+
+Stockfish evaluates the initial position and each subsequent position at depth 12.
+Scores and best moves are stored from White's perspective. Move accuracy uses the
+mover's winning chances and each player's accuracy is the arithmetic mean of their
+move accuracies. The Win% and move accuracy formulas are credited to
+[Lichess](https://lichess.org/page/accuracy). The game-level averaging here follows
+the project prompt.
+
+Classification uses winning-chance loss in percentage points. Losses of 30 or more
+are blunders, 20 or more misses, 12 or more mistakes, 6 or more inaccuracies, and
+3 or more good moves. Below 3, the engine's first choice is best and other moves
+are excellent. Brilliant, great, tricky and book remain unused because a single
+depth-12 evaluation cannot establish those qualities reliably.
+
+Participants can save reviews. Finished-game reviews are publicly readable.
+Saving replaces the existing review and updates all move classifications in one transaction.
+
 ## Phase 11: Hint-Assisted Puzzle Elo Credit
 - **Decision**: A hint-assisted puzzle solve (`used_hint = 1`) awards **half credit** of an unassisted solve's Elo gain:
   - Unassisted solve (`K = 24`): `delta = Math.round(24 * (1 - expected))`

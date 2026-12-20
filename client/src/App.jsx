@@ -19,6 +19,7 @@ import { ProfilePage } from './pages/ProfilePage.jsx';
 import { PuzzlesPage } from './pages/PuzzlesPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ReplayPage } from './pages/ReplayPage.jsx';
+import { GameReviewPage } from './pages/GameReviewPage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
 
 export function App() {
@@ -64,6 +65,7 @@ export function App() {
           <Route path="/play/local" element={<LocalPlayPage />} />
           <Route path="/game/:id" element={<LiveGamePage />} />
           <Route path="/game/:id/replay" element={<ReplayPage />} />
+          <Route path="/game/:id/review" element={<GameReviewPage />} />
           <Route path="/games/archive" element={<ArchivePage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/puzzles" element={<PuzzlesPage mode="rated" />} />
