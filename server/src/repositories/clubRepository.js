@@ -79,10 +79,10 @@ export function createClubRepository(db) {
       const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
       return db
         .prepare(
-          `SELECT m.id, m.club_id, m.user_id, m.body, m.created_at,
+          `SELECT m.id, m.club_id, m.sender_id AS user_id, m.body, m.created_at,
                   u.username, u.display_name, u.avatar_url
            FROM club_messages m
-           JOIN users u ON u.id = m.user_id
+           JOIN users u ON u.id = m.sender_id
            WHERE m.club_id = ?
            ORDER BY m.created_at ASC, m.id ASC
            LIMIT ?`
@@ -93,16 +93,16 @@ export function createClubRepository(db) {
     createMessage(clubId, userId, body) {
       const res = db
         .prepare(
-          `INSERT INTO club_messages (club_id, user_id, body)
+          `INSERT INTO club_messages (club_id, sender_id, body)
            VALUES (?, ?, ?)`
         )
         .run(clubId, userId, body);
       return db
         .prepare(
-          `SELECT m.id, m.club_id, m.user_id, m.body, m.created_at,
+          `SELECT m.id, m.club_id, m.sender_id AS user_id, m.body, m.created_at,
                   u.username, u.display_name, u.avatar_url
            FROM club_messages m
-           JOIN users u ON u.id = m.user_id
+           JOIN users u ON u.id = m.sender_id
            WHERE m.id = ?`
         )
         .get(Number(res.lastInsertRowid));
