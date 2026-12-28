@@ -10,3 +10,6 @@
 - **Errors**: `{"error":{"code":"X","message":"..."}}` with correct HTTP status.
 - **Clean UI**: No ads/trackers. Do not copy chess.com branding or assets.
 - **Workflow**: Each phase: do only that phase, update `docs/PROGRESS.md`, final reply max 10 lines. If unclear, pick the simplest option and log it in `docs/DECISIONS.md`.
+
+- **Existing work**: Keep current features, routes and role checks working.
+- **Data**: Never delete or reset the database.

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { DmDrawer } from '../components/social/DmDrawer.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useGameSocket } from '../hooks/useGameSocket.js';
 
 export function FriendsPage() {
   const { user } = useAuth();
@@ -24,31 +25,47 @@ export function FriendsPage() {
   const [selectedTcId, setSelectedTcId] = useState('');
   const [isRated, setIsRated] = useState(true);
 
-  const loadAll = useCallback(async () => {
+  const loadFriendsAndRequests = useCallback(async () => {
     try {
-      const [fData, rData, tcData] = await Promise.all([
+      const [fData, rData] = await Promise.all([
         apiFetch('/api/friends'),
         apiFetch('/api/friends/requests'),
-        apiFetch('/api/challenges/time-controls'),
       ]);
       setFriends(fData.friends || []);
       setRequests({
         incoming: rData.incoming || [],
         outgoing: rData.outgoing || [],
       });
-      const tcs = tcData.timeControls || [];
-      setTimeControls(tcs);
-      if (tcs.length > 0 && !selectedTcId) {
-        setSelectedTcId(String(tcs[0].id));
-      }
     } catch (err) {
       setNotice({ type: 'error', text: err.message || 'Failed to load friends.' });
     }
-  }, [selectedTcId]);
+  }, []);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    loadFriendsAndRequests();
+    apiFetch('/api/challenges/time-controls')
+      .then((tcData) => {
+        const tcs = tcData.timeControls || [];
+        setTimeControls(tcs);
+        if (tcs.length > 0) {
+          setSelectedTcId((prev) => prev || String(tcs[0].id));
+        }
+      })
+      .catch(() => {});
+  }, [loadFriendsAndRequests]);
+
+  const socketHandlers = useMemo(
+    () => ({
+      'notification:new': (data) => {
+        const t = data?.notification?.type;
+        if (t === 'friend_request' || t === 'friend_accepted') {
+          loadFriendsAndRequests();
+        }
+      },
+    }),
+    [loadFriendsAndRequests]
+  );
+  useGameSocket(socketHandlers);
 
   useEffect(() => {
     if (initialChat) setChatPeer(initialChat);
@@ -84,7 +101,7 @@ export function FriendsPage() {
           ? `You and ${username} are now friends!`
           : `Friend request sent to ${username}.`,
       });
-      await loadAll();
+      await loadFriendsAndRequests();
     } catch (err) {
       setNotice({ type: 'error', text: err.message });
     }
@@ -94,7 +111,7 @@ export function FriendsPage() {
     try {
       await apiFetch(`/api/friends/${id}/accept`, { method: 'POST' });
       setNotice({ type: 'success', text: 'Friend request accepted.' });
-      await loadAll();
+      await loadFriendsAndRequests();
     } catch (err) {
       setNotice({ type: 'error', text: err.message });
     }
@@ -104,7 +121,7 @@ export function FriendsPage() {
     try {
       await apiFetch(`/api/friends/${id}/decline`, { method: 'POST' });
       setNotice({ type: 'success', text: 'Friend request declined.' });
-      await loadAll();
+      await loadFriendsAndRequests();
     } catch (err) {
       setNotice({ type: 'error', text: err.message });
     }
@@ -114,7 +131,7 @@ export function FriendsPage() {
     try {
       await apiFetch(`/api/friends/${friendId}`, { method: 'DELETE' });
       setNotice({ type: 'success', text: 'Friend removed.' });
-      await loadAll();
+      await loadFriendsAndRequests();
     } catch (err) {
       setNotice({ type: 'error', text: err.message });
     }

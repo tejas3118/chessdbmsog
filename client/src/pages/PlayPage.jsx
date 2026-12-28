@@ -31,30 +31,40 @@ export function PlayPage() {
   const [ratingRange, setRatingRange] = useState('any');
   const [createdLink, setCreatedLink] = useState('');
 
-  const loadData = useCallback(async () => {
+  const loadOpenChallenges = useCallback(async () => {
     try {
-      const [tcData, chData] = await Promise.all([
-        apiFetch('/api/challenges/time-controls'),
-        apiFetch('/api/challenges/open'),
-      ]);
-      const tcs = tcData.timeControls || [];
-      setTimeControls(tcs);
-      if (tcs.length > 0 && !selectedTcId) {
-        setSelectedTcId(String(tcs[0].id));
-      }
+      const chData = await apiFetch('/api/challenges/open');
       setOpenChallenges(chData.challenges || []);
     } catch (err) {
-      setError(err.message || 'Failed to load play lobby.');
-    } finally {
-      setLoading(false);
+      setError(err.message || 'Failed to load open challenges.');
     }
-  }, [selectedTcId]);
+  }, []);
 
   useEffect(() => {
-    loadData();
-    const id = setInterval(loadData, 5000);
-    return () => clearInterval(id);
-  }, [loadData]);
+    let active = true;
+    Promise.all([
+      apiFetch('/api/challenges/time-controls'),
+      apiFetch('/api/challenges/open'),
+    ])
+      .then(([tcData, chData]) => {
+        if (!active) return;
+        const tcs = tcData.timeControls || [];
+        setTimeControls(tcs);
+        if (tcs.length > 0) {
+          setSelectedTcId((prev) => prev || String(tcs[0].id));
+        }
+        setOpenChallenges(chData.challenges || []);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || 'Failed to load play lobby.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!searching) {
@@ -70,6 +80,20 @@ export function PlayPage() {
       'game:start': (data) => {
         setSearching(false);
         navigate(`/game/${data.gameId}`);
+      },
+      'challenge:open_created': (data) => {
+        if (data?.challenge) {
+          setOpenChallenges((prev) =>
+            prev.some((c) => c.id === data.challenge.id)
+              ? prev
+              : [data.challenge, ...prev]
+          );
+        }
+      },
+      'challenge:open_removed': (data) => {
+        if (data?.challengeId) {
+          setOpenChallenges((prev) => prev.filter((c) => c.id !== data.challengeId));
+        }
       },
     }),
     [navigate]
@@ -142,7 +166,7 @@ export function PlayPage() {
         setCreatedLink(`${window.location.origin}/join/${data.challenge.link_token}`);
       } else {
         setShowCustom(false);
-        await loadData();
+        await loadOpenChallenges();
       }
     } catch (err) {
       setError(
@@ -174,7 +198,7 @@ export function PlayPage() {
   const handleCancelChallenge = async (challengeId) => {
     try {
       await apiFetch(`/api/challenges/${challengeId}/cancel`, { method: 'POST' });
-      await loadData();
+      await loadOpenChallenges();
     } catch (err) {
       setError(err.message);
     }
@@ -266,7 +290,7 @@ export function PlayPage() {
       <section className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
           <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Open Challenges</h2>
-          <button type="button" className="btn btn-secondary" onClick={loadData}>
+          <button type="button" className="btn btn-secondary" onClick={loadOpenChallenges}>
             Refresh
           </button>
         </div>

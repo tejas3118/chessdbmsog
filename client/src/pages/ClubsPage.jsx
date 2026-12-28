@@ -97,7 +97,10 @@ export function ClubsPage() {
         onSubmit={handleSearch}
         style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}
       >
+        <label htmlFor="clubs-search" style={{ position: 'absolute', left: '-9999px' }}>Search clubs</label>
         <input
+          id="clubs-search"
+          name="q"
           type="text"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -105,7 +108,10 @@ export function ClubsPage() {
           aria-label="Search clubs"
           style={{ flex: 1, minWidth: 200 }}
         />
+        <label htmlFor="clubs-sort" style={{ position: 'absolute', left: '-9999px' }}>Sort clubs</label>
         <select
+          id="clubs-sort"
+          name="sort"
           aria-label="Sort clubs"
           value={sort}
           onChange={(e) => setSort(e.target.value)}
@@ -196,6 +202,7 @@ export function ClubsPage() {
               <label htmlFor="club-name">Club Name</label>
               <input
                 id="club-name"
+                name="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 minLength={3}
@@ -208,6 +215,7 @@ export function ClubsPage() {
               <label htmlFor="club-desc">Description</label>
               <textarea
                 id="club-desc"
+                name="description"
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -219,6 +227,7 @@ export function ClubsPage() {
               <label htmlFor="club-country">Country Code (optional, 2 letters)</label>
               <input
                 id="club-country"
+                name="country_code"
                 maxLength={2}
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value)}

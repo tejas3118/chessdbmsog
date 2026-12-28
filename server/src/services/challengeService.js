@@ -60,6 +60,8 @@ export function createChallengeService({
           payload,
         });
         notificationService.emitToUser(target_user_id, 'challenge:received', payload);
+      } else if (!target_user_id && !linkToken && notificationService?.emitToAll) {
+        notificationService.emitToAll('challenge:open_created', { challenge });
       }
 
       return challenge;
@@ -119,6 +121,7 @@ export function createChallengeService({
       });
 
       challengeRepo.markAccepted(ch.id, game.gameId);
+      notificationService?.emitToAll?.('challenge:open_removed', { challengeId: ch.id });
       return game;
     },
 
@@ -127,6 +130,9 @@ export function createChallengeService({
       if (!ok) {
         throw new AppError(404, 'CHALLENGE_NOT_FOUND', 'Open challenge not found.');
       }
+      notificationService?.emitToAll?.('challenge:open_removed', {
+        challengeId: Number(challengeId),
+      });
       return { ok: true };
     },
   };

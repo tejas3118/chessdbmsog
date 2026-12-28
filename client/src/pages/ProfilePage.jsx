@@ -303,7 +303,9 @@ export function ProfilePage() {
       </section>
 
       <section className="card">
-        <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.1rem' }}>My Clubs</h2>
+        <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.1rem' }}>
+          {isOwner ? 'My Clubs' : `${user.username}'s Clubs`}
+        </h2>
         {clubs.length === 0 ? (
           <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
             Not a member of any clubs yet.

@@ -263,6 +263,17 @@ textarea {
   font-family: inherit;
 }
 
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+select:-webkit-autofill,
+textarea:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-input) inset;
+  -webkit-text-fill-color: var(--text-primary);
+  caret-color: var(--text-primary);
+  transition: background-color 9999s ease-out 0s;
+}
+
 .field-error {
   color: var(--danger);
   font-size: 0.82rem;
@@ -315,12 +326,20 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
+  padding: 1rem;
 }
 
 .auth-card {
   width: 100%;
   max-width: 420px;
+}
+
+.auth-card .brand {
+  padding-bottom: 0.5rem;
+}
+
+.auth-card .form-group {
+  margin-bottom: 0.75rem;
 }
 
 .stat-value {

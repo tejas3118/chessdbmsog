@@ -10,9 +10,15 @@ export function createNotificationService({ notificationRepo, io = null }) {
     ioRef.to(`user:${userId}`).emit(event, payload);
   }
 
+  function emitToAll(event, payload) {
+    if (!ioRef) return;
+    ioRef.emit(event, payload);
+  }
+
   return {
     setIo,
     emitToUser,
+    emitToAll,
 
     notify({ userId, type, payload }) {
       const notification = notificationRepo.create({ userId, type, payload });

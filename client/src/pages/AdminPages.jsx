@@ -33,9 +33,10 @@ export function ReportsPage() {
   }
   return <div className="grid">
     <h1>Report queue</h1>
-    <label>Status <select value={status} onChange={e => { setError(''); setStatus(e.target.value); }}>
+    <label htmlFor="admin-reports-status">Status</label>{' '}
+    <select id="admin-reports-status" name="status" value={status} onChange={e => { setError(''); setStatus(e.target.value); }}>
       {['queued','actioned','dismissed','reviewed','all'].map(s => <option key={s}>{s}</option>)}
-    </select></label>
+    </select>
     {error && <p role="alert">{error}</p>}
     {!reports.length && <p>No reports in this queue.</p>}
     {reports.map(r => <article className="card" key={r.id}>
@@ -110,13 +111,15 @@ export function UsersPage() {
   }
   return <div className="grid"><h1>Manage users</h1>
     <form onSubmit={e => { e.preventDefault(); setError(''); setQuery(q); }}>
-      <input aria-label="Search usernames" value={q} onChange={e => setQ(e.target.value)} />{' '}
+      <label htmlFor="admin-users-search" style={{ position: 'absolute', left: '-9999px' }}>Search usernames</label>
+      <input id="admin-users-search" name="q" aria-label="Search usernames" value={q} onChange={e => setQ(e.target.value)} />{' '}
       <button className="btn btn-primary">Search</button>
     </form>
     {error && <p role="alert">{error}</p>}
     {users.map(u => <div className="card" key={u.id}>
       <strong>@{u.username}</strong> · {u.account_status}{' '}
-      <select aria-label={`Role for ${u.username}`} value={u.role} onChange={e => change(u.id, e.target.value)}>
+      <label htmlFor={`admin-user-role-${u.id}`} style={{ position: 'absolute', left: '-9999px' }}>Role for {u.username}</label>
+      <select id={`admin-user-role-${u.id}`} name={`role_${u.id}`} aria-label={`Role for ${u.username}`} value={u.role} onChange={e => change(u.id, e.target.value)}>
         {['user','moderator','admin'].map(r => <option key={r}>{r}</option>)}
       </select>
     </div>)}
