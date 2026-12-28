@@ -12,6 +12,32 @@ import { createStockfishEngine } from '../engine/stockfish.js';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
 import { playChessSound } from '../utils/chessSounds.js';
 
+function BotAvatar({ name, elo }) {
+  const hue = (elo * 37) % 360;
+  return (
+    <svg
+      width="36"
+      height="36"
+      viewBox="0 0 36 36"
+      aria-hidden="true"
+      style={{ flexShrink: 0, borderRadius: '50%' }}
+    >
+      <circle cx="18" cy="18" r="18" fill={`hsl(${hue}, 45%, 28%)`} />
+      <text
+        x="18"
+        y="23"
+        textAnchor="middle"
+        fill="#f3f1ed"
+        fontSize="15"
+        fontWeight="800"
+        fontFamily="system-ui, sans-serif"
+      >
+        {(name || 'B')[0]}
+      </text>
+    </svg>
+  );
+}
+
 function getBotEngineConfig(elo) {
   if (elo < 600) return { skillLevel: 0, limitStrength: false, depth: 1, delayMs: 350 };
   if (elo < 1000) return { skillLevel: 2, limitStrength: false, depth: 2, delayMs: 400 };
@@ -44,6 +70,7 @@ export function PlayComputerPage() {
   const [orientation, setOrientation] = useState('white');
   const [hintSquare, setHintSquare] = useState(null);
   const [botThinking, setBotThinking] = useState(false);
+  const [botReaction, setBotReaction] = useState('');
   const [gameOver, setGameOver] = useState(null);
   const [modalDismissed, setModalDismissed] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
@@ -160,13 +187,17 @@ export function PlayComputerPage() {
 
         if (res.gameOver) {
           setGameOver({ result: res.gameOver.result, reason: res.gameOver.termination });
+          setBotReaction('Good game!');
           setModalDismissed(false);
           playChessSound('end', soundEnabled);
         } else if (res.move.san?.includes('+')) {
+          setBotReaction('Check!');
           playChessSound('check', soundEnabled);
         } else if (res.move.san?.includes('x')) {
+          setBotReaction('Nice trade.');
           playChessSound('capture', soundEnabled);
         } else {
+          setBotReaction('Your move.');
           playChessSound('move', soundEnabled);
         }
       } catch (err) {
@@ -196,6 +227,7 @@ export function PlayComputerPage() {
       });
       setActiveGame(data.game);
       setActiveBot(data.bot);
+      setBotReaction(data.bot?.personality_quote || 'Let us play!');
       setMoves([]);
       setViewPly(0);
       setOrientation(data.game.human_color === 'b' ? 'black' : 'white');
@@ -393,8 +425,11 @@ export function PlayComputerPage() {
                           color: 'var(--text-primary)',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong>{b.name}</strong>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <BotAvatar name={b.name} elo={b.elo} />
+                            <strong>{b.name}</strong>
+                          </div>
                           <span className="badge-soon">{b.elo} Elo</span>
                         </div>
                         {b.personality_quote && (
@@ -458,10 +493,29 @@ export function PlayComputerPage() {
     <div className="grid" style={{ gap: '1rem' }}>
       {error && <div className="alert alert-error">{error}</div>}
 
-      {activeBot?.personality_quote && (
-        <div className="card" style={{ padding: '0.65rem 0.9rem', fontStyle: 'italic', color: 'var(--text-secondary)' }}>
-          <strong>{activeBot.name}:</strong> &ldquo;{activeBot.personality_quote}&rdquo;
-          {botThinking && <span style={{ marginLeft: '0.75rem', fontStyle: 'normal', color: 'var(--accent)' }}>Thinking...</span>}
+      {activeBot && (
+        <div
+          className="card"
+          style={{
+            padding: '0.6rem 0.9rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.75rem',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <BotAvatar name={activeBot.name} elo={activeBot.elo} />
+          <div>
+            <strong>{activeBot.name}:</strong>{' '}
+            <span style={{ fontStyle: 'italic' }}>
+              &ldquo;{botReaction || activeBot.personality_quote || 'Your move.'}&rdquo;
+            </span>
+            {botThinking && (
+              <span style={{ marginLeft: '0.75rem', color: 'var(--accent)', fontWeight: 600 }}>
+                Thinking...
+              </span>
+            )}
+          </div>
         </div>
       )}
 

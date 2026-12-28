@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Chessboard } from 'react-chessboard';
 import { apiFetch } from '../api/client.js';
 import { emitWithAck } from '../api/socket.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -29,6 +30,8 @@ export function PlayPage() {
   const [customRated, setCustomRated] = useState(true);
   const [colorPref, setColorPref] = useState('random');
   const [ratingRange, setRatingRange] = useState('any');
+  const [friends, setFriends] = useState([]);
+  const [targetFriendId, setTargetFriendId] = useState('');
   const [createdLink, setCreatedLink] = useState('');
 
   const loadOpenChallenges = useCallback(async () => {
@@ -45,8 +48,9 @@ export function PlayPage() {
     Promise.all([
       apiFetch('/api/challenges/time-controls'),
       apiFetch('/api/challenges/open'),
+      apiFetch('/api/friends').catch(() => ({ friends: [] })),
     ])
-      .then(([tcData, chData]) => {
+      .then(([tcData, chData, fData]) => {
         if (!active) return;
         const tcs = tcData.timeControls || [];
         setTimeControls(tcs);
@@ -54,6 +58,7 @@ export function PlayPage() {
           setSelectedTcId((prev) => prev || String(tcs[0].id));
         }
         setOpenChallenges(chData.challenges || []);
+        setFriends(fData.friends || []);
       })
       .catch((err) => {
         if (active) setError(err.message || 'Failed to load play lobby.');
@@ -154,6 +159,7 @@ export function PlayPage() {
         color_preference: customRated ? 'random' : colorPref,
         rating_min: offset != null ? Math.max(100, myRapid - offset) : null,
         rating_max: offset != null ? myRapid + offset : null,
+        target_user_id: targetFriendId ? Number(targetFriendId) : null,
         link: asLink,
       };
 
@@ -262,26 +268,37 @@ export function PlayPage() {
           {loading ? (
             <p>Loading time controls...</p>
           ) : (
-            <div className="grid" style={{ gap: '1rem' }}>
-              {['bullet', 'blitz', 'rapid'].map((cls) => (
-                <div key={cls}>
-                  <div className="stat-label" style={{ marginBottom: '0.4rem' }}>
-                    {cls}
+            <div className="board-layout" style={{ alignItems: 'center' }}>
+              <div style={{ width: 220, height: 220 }}>
+                <Chessboard
+                  id="lobby-board-preview"
+                  position="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+                  boardWidth={220}
+                  arePiecesDraggable={false}
+                  showBoardNotation={false}
+                />
+              </div>
+              <div className="grid" style={{ gap: '1rem' }}>
+                {['bullet', 'blitz', 'rapid'].map((cls) => (
+                  <div key={cls}>
+                    <div className="stat-label" style={{ marginBottom: '0.4rem' }}>
+                      {cls}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      {grouped[cls].map((tc) => (
+                        <button
+                          key={tc.id}
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => handleQuickPlay(tc)}
+                        >
+                          {tc.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    {grouped[cls].map((tc) => (
-                      <button
-                        key={tc.id}
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => handleQuickPlay(tc)}
-                      >
-                        {tc.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </section>
@@ -450,6 +467,22 @@ export function PlayPage() {
                 </select>
               </div>
             )}
+
+            <div className="form-group">
+              <label htmlFor="cc-friend">Opponent (Optional)</label>
+              <select
+                id="cc-friend"
+                value={targetFriendId}
+                onChange={(e) => setTargetFriendId(e.target.value)}
+              >
+                <option value="">Anyone (Open Challenge)</option>
+                {friends.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    @{f.username}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div className="form-group">
               <label htmlFor="cc-range">Rating Range</label>

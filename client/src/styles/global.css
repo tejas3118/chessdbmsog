@@ -498,7 +498,18 @@ textarea:-webkit-autofill {
   height: var(--board-size);
 }
 
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
 @media (max-width: 900px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+  }
+
   .board-layout {
     grid-template-columns: 1fr;
   }

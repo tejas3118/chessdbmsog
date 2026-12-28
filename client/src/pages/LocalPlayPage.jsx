@@ -8,15 +8,23 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useChessGame } from '../hooks/useChessGame.js';
 import { playChessSound } from '../utils/chessSounds.js';
 
-const DEMO_START_MS = 5 * 60 * 1000;
+const LOCAL_TIME_CONTROLS = [
+  { id: 'none', label: 'No timer', baseMs: 0, incMs: 0 },
+  { id: '1+0', label: '1 min', baseMs: 60_000, incMs: 0 },
+  { id: '3+2', label: '3+2', baseMs: 180_000, incMs: 2_000 },
+  { id: '5+0', label: '5 min', baseMs: 300_000, incMs: 0 },
+  { id: '10+0', label: '10 min', baseMs: 600_000, incMs: 0 },
+  { id: '15+10', label: '15+10', baseMs: 900_000, incMs: 10_000 },
+];
 
 export function LocalPlayPage() {
   const { preferences } = useAuth();
   const game = useChessGame();
   const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
 
-  const [whiteTimeMs, setWhiteTimeMs] = useState(DEMO_START_MS);
-  const [blackTimeMs, setBlackTimeMs] = useState(DEMO_START_MS);
+  const [selectedTc, setSelectedTc] = useState(LOCAL_TIME_CONTROLS[3]); // 5 min default
+  const [whiteTimeMs, setWhiteTimeMs] = useState(LOCAL_TIME_CONTROLS[3].baseMs);
+  const [blackTimeMs, setBlackTimeMs] = useState(LOCAL_TIME_CONTROLS[3].baseMs);
   const [timeoutResult, setTimeoutResult] = useState(null);
   const [modalDismissed, setModalDismissed] = useState(false);
 
@@ -25,7 +33,8 @@ export function LocalPlayPage() {
   const [copyMsg, setCopyMsg] = useState('');
 
   const effectiveGameOver = timeoutResult || game.gameOver;
-  const clockRunning = game.history.length > 0 && !effectiveGameOver;
+  const hasTimer = selectedTc.baseMs > 0;
+  const clockRunning = hasTimer && game.history.length > 0 && !effectiveGameOver;
 
   useEffect(() => {
     if (!clockRunning) return undefined;
@@ -59,8 +68,17 @@ export function LocalPlayPage() {
 
   const handleMove = (from, to, promotion) => {
     if (effectiveGameOver || !game.isLiveView) return false;
+    const moverColor = game.turn;
     const res = game.makeMove(from, to, promotion);
     if (!res.ok) return false;
+
+    if (hasTimer && selectedTc.incMs > 0 && !res.snapshot.gameOver) {
+      if (moverColor === 'w') {
+        setWhiteTimeMs((t) => t + selectedTc.incMs);
+      } else {
+        setBlackTimeMs((t) => t + selectedTc.incMs);
+      }
+    }
 
     if (res.snapshot.gameOver) {
       playChessSound('end', soundEnabled);
@@ -75,10 +93,10 @@ export function LocalPlayPage() {
     return true;
   };
 
-  const handleNewGame = () => {
+  const handleNewGame = (nextTc = selectedTc) => {
     game.reset();
-    setWhiteTimeMs(DEMO_START_MS);
-    setBlackTimeMs(DEMO_START_MS);
+    setWhiteTimeMs(nextTc.baseMs);
+    setBlackTimeMs(nextTc.baseMs);
     setTimeoutResult(null);
     setModalDismissed(false);
     setFenError('');
@@ -134,11 +152,13 @@ export function LocalPlayPage() {
           isTurn={!effectiveGameOver && game.turn === color}
         />
       </div>
-      <GameClock
-        timeMs={color === 'w' ? whiteTimeMs : blackTimeMs}
-        active={clockRunning && game.turn === color}
-        label={color === 'w' ? 'White clock' : 'Black clock'}
-      />
+      {hasTimer && (
+        <GameClock
+          timeMs={color === 'w' ? whiteTimeMs : blackTimeMs}
+          active={clockRunning && game.turn === color}
+          label={color === 'w' ? 'White clock' : 'Black clock'}
+        />
+      )}
     </div>
   );
 
@@ -182,7 +202,24 @@ export function LocalPlayPage() {
             onSelectPly={game.jumpToPly}
           />
 
-          <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+            <label htmlFor="local-tc" style={{ margin: 0 }}>Timer:</label>
+            <select
+              id="local-tc"
+              name="localTimeControl"
+              value={selectedTc.id}
+              onChange={(e) => {
+                const next = LOCAL_TIME_CONTROLS.find((t) => t.id === e.target.value) || LOCAL_TIME_CONTROLS[0];
+                setSelectedTc(next);
+                handleNewGame(next);
+              }}
+            >
+              {LOCAL_TIME_CONTROLS.map((tc) => (
+                <option key={tc.id} value={tc.id}>
+                  {tc.label}
+                </option>
+              ))}
+            </select>
             <button type="button" className="btn btn-secondary" onClick={game.flip}>
               Flip Board
             </button>
