@@ -309,31 +309,6 @@ export function PuzzlesPage({ mode = 'rated' }) {
         </div>
       </div>
 
-      {stats && (
-        <div className="grid grid-4">
-          <div className="card">
-            <div className="stat-label">Puzzle Rating</div>
-            <div className="stat-value">{stats.puzzleRating}</div>
-          </div>
-          <div className="card">
-            <div className="stat-label">Solved</div>
-            <div className="stat-value">
-              {stats.solvedCount} / {stats.totalAttempts}
-            </div>
-          </div>
-          <div className="card">
-            <div className="stat-label">Daily Streak</div>
-            <div className="stat-value">{stats.currentDailyStreak} days</div>
-          </div>
-          <div className="card">
-            <div className="stat-label">Best Theme</div>
-            <div style={{ fontWeight: 700, marginTop: '0.35rem' }}>
-              {stats.bestTheme ? `${stats.bestTheme.name} (${stats.bestTheme.success_rate}%)` : '—'}
-            </div>
-          </div>
-        </div>
-      )}
-
       {state.status === 'loading' ? (
         <div className="card">Loading puzzle...</div>
       ) : state.status === 'error' ? (
@@ -359,14 +334,7 @@ export function PuzzlesPage({ mode = 'rated' }) {
           )}
         </div>
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(280px, 480px) minmax(260px, 1fr)',
-            gap: '1.25rem',
-            alignItems: 'start',
-          }}
-        >
+        <div className="board-layout">
           <GameBoard
             fen={state.fen}
             turn={chess.turn()}
@@ -496,6 +464,31 @@ export function PuzzlesPage({ mode = 'rated' }) {
                     </div>
                   </>
                 )}
+              </div>
+            )}
+
+            {stats && (
+              <div className="grid grid-2" style={{ gap: '0.75rem' }}>
+                <div className="card" style={{ padding: '0.75rem' }}>
+                  <div className="stat-label">Puzzle Rating</div>
+                  <div className="stat-value" style={{ fontSize: '1.25rem' }}>{stats.puzzleRating}</div>
+                </div>
+                <div className="card" style={{ padding: '0.75rem' }}>
+                  <div className="stat-label">Solved</div>
+                  <div className="stat-value" style={{ fontSize: '1.25rem' }}>
+                    {stats.solvedCount} / {stats.totalAttempts}
+                  </div>
+                </div>
+                <div className="card" style={{ padding: '0.75rem' }}>
+                  <div className="stat-label">Daily Streak</div>
+                  <div className="stat-value" style={{ fontSize: '1.25rem' }}>{stats.currentDailyStreak} days</div>
+                </div>
+                <div className="card" style={{ padding: '0.75rem' }}>
+                  <div className="stat-label">Best Theme</div>
+                  <div style={{ fontWeight: 700, marginTop: '0.25rem', fontSize: '0.92rem' }}>
+                    {stats.bestTheme ? `${stats.bestTheme.name} (${stats.bestTheme.success_rate}%)` : '—'}
+                  </div>
+                </div>
               </div>
             )}
           </div>

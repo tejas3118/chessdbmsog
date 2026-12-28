@@ -503,21 +503,16 @@ export function AnalysisPage() {
           </div>
         </div>
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(280px, 460px) minmax(260px, 1fr)',
-            gap: '1.25rem',
-            alignItems: 'start',
-          }}
-        >
-          <Chessboard
-            id="board-editor"
-            position={editorPos}
-            boardWidth={460}
-            arePiecesDraggable={false}
-            onSquareClick={handleEditorSquareClick}
-          />
+        <div className="board-layout">
+          <div className="board-stage">
+            <Chessboard
+              id="board-editor"
+              position={editorPos}
+              boardWidth={460}
+              arePiecesDraggable={false}
+              onSquareClick={handleEditorSquareClick}
+            />
+          </div>
 
           <div className="grid" style={{ gap: '1rem' }}>
             <div className="card">

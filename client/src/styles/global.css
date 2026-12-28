@@ -477,6 +477,29 @@ textarea:-webkit-autofill {
   color: var(--text-muted);
 }
 
+.board-layout {
+  display: grid;
+  grid-template-columns: auto minmax(260px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.board-stage {
+  width: min(520px, calc(100vh - 230px), 100%);
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.eval-bar-col {
+  height: min(520px, calc(100vh - 230px));
+}
+
+@media (max-width: 900px) {
+  .board-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .board-preview {
   display: grid;
   grid-template-columns: repeat(4, 36px);

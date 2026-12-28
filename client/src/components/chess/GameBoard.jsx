@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 
 const BOARD_THEMES = {
@@ -32,6 +32,21 @@ export function GameBoard({
 }) {
   const [selectedSquare, setSelectedSquare] = useState(null);
   const [pendingPromo, setPendingPromo] = useState(null);
+  const stageRef = useRef(null);
+  const [measuredWidth, setMeasuredWidth] = useState(boardWidth);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const update = () => {
+      const w = Math.floor(el.clientWidth);
+      if (w > 0) setMeasuredWidth(w);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const theme = BOARD_THEMES[preferences?.board_theme] || BOARD_THEMES.green;
   const showCoords = (preferences?.coordinates ?? 'inside') !== 'none';
@@ -122,12 +137,16 @@ export function GameBoard({
   };
 
   return (
-    <div style={{ position: 'relative', width: 'fit-content', maxWidth: '100%' }}>
+    <div
+      ref={stageRef}
+      className="board-stage"
+      style={{ position: 'relative' }}
+    >
       <Chessboard
         id="chessdb-board"
         position={fen}
         boardOrientation={orientation}
-        boardWidth={boardWidth}
+        boardWidth={measuredWidth}
         arePiecesDraggable={!readOnly}
         showBoardNotation={showCoords}
         customLightSquareStyle={{ backgroundColor: theme.light }}

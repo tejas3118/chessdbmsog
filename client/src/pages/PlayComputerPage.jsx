@@ -465,14 +465,7 @@ export function PlayComputerPage() {
         </div>
       )}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(280px, 480px) minmax(260px, 1fr)',
-          gap: '1.25rem',
-          alignItems: 'start',
-        }}
-      >
+      <div className="board-layout">
         <div className="grid" style={{ gap: '0.65rem' }}>
           {renderBar(topColor)}
           <GameBoard
