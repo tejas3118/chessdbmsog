@@ -13,7 +13,7 @@ function parseCookies(cookieHeader = '') {
   return out;
 }
 
-export function attachSocketServer(httpServer, { authService, gameService, notificationService = null }) {
+export function attachSocketServer(httpServer, { authService, gameService, notificationService = null, clubService = null }) {
   const io = new Server(httpServer, {
     cors: {
       origin: env.CLIENT_ORIGIN,
@@ -24,6 +24,9 @@ export function attachSocketServer(httpServer, { authService, gameService, notif
   gameService.setIo(io);
   if (notificationService) {
     notificationService.setIo(io);
+  }
+  if (clubService) {
+    clubService.setIo(io);
   }
 
   io.use((socket, next) => {
@@ -87,6 +90,27 @@ export function attachSocketServer(httpServer, { authService, gameService, notif
     socket.on(
       'draw:offer',
       wrap((p) => gameService.offerDraw({ userId, gameId: p.gameId }))
+    );
+
+    socket.on(
+      'club:join',
+      wrap((p) => {
+        const clubId = Number(p.clubId);
+        if (!clubService || !clubService.isMember(clubId, userId)) {
+          throw new Error('Only club members can join club chat.');
+        }
+        socket.join(`club:${clubId}`);
+        return { joined: true, clubId };
+      })
+    );
+
+    socket.on(
+      'club:leave',
+      wrap((p) => {
+        const clubId = Number(p.clubId);
+        socket.leave(`club:${clubId}`);
+        return { left: true, clubId };
+      })
     );
 
     socket.on(

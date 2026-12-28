@@ -12,6 +12,7 @@ export function createLeaderboardRoutes({ leaderboardRepo, authMiddleware }) {
       const category = String(req.query.category || 'rapid');
       const scope = String(req.query.scope || 'global');
       const country = req.query.country ? String(req.query.country) : null;
+      const q = req.query.q ? String(req.query.q) : null;
       const limit = req.query.limit ? Number(req.query.limit) : 50;
 
       if (!VALID_CATEGORIES.has(category)) {
@@ -28,6 +29,7 @@ export function createLeaderboardRoutes({ leaderboardRepo, authMiddleware }) {
         category,
         scope,
         country,
+        q,
         viewerUserId: req.user?.id ?? null,
         limit,
       });

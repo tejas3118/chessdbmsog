@@ -48,7 +48,7 @@ export function createClubRepository(db) {
 
       const rows = db
         .prepare(
-          `SELECT c.id, c.slug, c.name, c.description, c.country_code, c.owner_id, c.created_at,
+          `SELECT c.id, c.slug, c.name, c.description, c.country_code, c.emblem_url, c.owner_id, c.created_at,
                   u.username AS owner_username,
                   COUNT(cm.user_id) AS member_count
            FROM clubs c
@@ -73,6 +73,39 @@ export function createClubRepository(db) {
         .prepare(`SELECT role FROM club_members WHERE club_id = ? AND user_id = ?`)
         .get(clubId, userId);
       return row ? row.role : null;
+    },
+
+    listMessages(clubId, limit = 50) {
+      const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
+      return db
+        .prepare(
+          `SELECT m.id, m.club_id, m.user_id, m.body, m.created_at,
+                  u.username, u.display_name, u.avatar_url
+           FROM club_messages m
+           JOIN users u ON u.id = m.user_id
+           WHERE m.club_id = ?
+           ORDER BY m.created_at ASC, m.id ASC
+           LIMIT ?`
+        )
+        .all(clubId, safeLimit);
+    },
+
+    createMessage(clubId, userId, body) {
+      const res = db
+        .prepare(
+          `INSERT INTO club_messages (club_id, user_id, body)
+           VALUES (?, ?, ?)`
+        )
+        .run(clubId, userId, body);
+      return db
+        .prepare(
+          `SELECT m.id, m.club_id, m.user_id, m.body, m.created_at,
+                  u.username, u.display_name, u.avatar_url
+           FROM club_messages m
+           JOIN users u ON u.id = m.user_id
+           WHERE m.id = ?`
+        )
+        .get(Number(res.lastInsertRowid));
     },
 
     listMembers(clubId, limit = 100) {

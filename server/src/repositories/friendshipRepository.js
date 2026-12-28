@@ -27,6 +27,7 @@ export function createFriendshipRepository(db) {
              u.display_name,
              u.title,
              u.country_code,
+             u.avatar_url,
              u.last_online_at
            FROM friendships f
            JOIN users u
@@ -43,7 +44,7 @@ export function createFriendshipRepository(db) {
       const incoming = db
         .prepare(
           `SELECT f.id, f.requester_id, f.created_at,
-                  u.username, u.display_name, u.title, u.country_code
+                  u.username, u.display_name, u.title, u.country_code, u.avatar_url
            FROM friendships f
            JOIN users u ON u.id = f.requester_id
            WHERE f.addressee_id = ? AND f.status = 'pending'
@@ -54,7 +55,7 @@ export function createFriendshipRepository(db) {
       const outgoing = db
         .prepare(
           `SELECT f.id, f.addressee_id, f.created_at,
-                  u.username, u.display_name, u.title, u.country_code
+                  u.username, u.display_name, u.title, u.country_code, u.avatar_url
            FROM friendships f
            JOIN users u ON u.id = f.addressee_id
            WHERE f.requester_id = ? AND f.status = 'pending'

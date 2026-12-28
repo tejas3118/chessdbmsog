@@ -10,7 +10,17 @@ function slugifyName(name) {
 }
 
 export function createClubService({ clubRepo }) {
+  let io = null;
+
   return {
+    setIo(ioInstance) {
+      io = ioInstance;
+    },
+
+    isMember(clubId, userId) {
+      return Boolean(clubRepo.getMemberRole(clubId, userId));
+    },
+
     listClubs({ q, sort, cursor, limit }) {
       return clubRepo.list({ q, sort, cursor, limit });
     },
@@ -74,6 +84,31 @@ export function createClubService({ clubRepo }) {
     updateDescription(club, description) {
       const updated = clubRepo.updateDescription(club.id, description.trim());
       return { club: updated };
+    },
+
+    listMessages(club, userId, limit = 50) {
+      const role = clubRepo.getMemberRole(club.id, userId);
+      if (!role) {
+        throw new AppError(403, 'FORBIDDEN', 'Only club members can view club chat.');
+      }
+      const messages = clubRepo.listMessages(club.id, limit);
+      return { messages };
+    },
+
+    createMessage(club, userId, body) {
+      const role = clubRepo.getMemberRole(club.id, userId);
+      if (!role) {
+        throw new AppError(403, 'FORBIDDEN', 'Only club members can send club chat messages.');
+      }
+      const trimmed = String(body || '').trim();
+      if (!trimmed || trimmed.length > 500) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Message must be between 1 and 500 characters.');
+      }
+      const message = clubRepo.createMessage(club.id, userId, trimmed);
+      if (io) {
+        io.to(`club:${club.id}`).emit('club:message', { clubId: club.id, message });
+      }
+      return { message };
     },
 
     manageMember({ club, actorRole, targetUserId, action }) {

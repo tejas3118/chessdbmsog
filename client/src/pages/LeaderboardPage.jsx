@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const CATEGORIES = ['rapid', 'blitz', 'bullet', 'puzzle'];
@@ -10,6 +11,7 @@ export function LeaderboardPage() {
   const [category, setCategory] = useState('rapid');
   const [scope, setScope] = useState('global');
   const [country, setCountry] = useState(user?.country_code || 'US');
+  const [searchQ, setSearchQ] = useState('');
   const [rows, setRows] = useState([]);
   const [myRank, setMyRank] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -22,6 +24,9 @@ export function LeaderboardPage() {
     const params = new URLSearchParams({ category, scope, limit: '50' });
     if (scope === 'country' && country.trim()) {
       params.set('country', country.trim().toUpperCase());
+    }
+    if (searchQ.trim()) {
+      params.set('q', searchQ.trim());
     }
 
     apiFetch(`/api/leaderboard?${params.toString()}`)
@@ -42,7 +47,7 @@ export function LeaderboardPage() {
     return () => {
       active = false;
     };
-  }, [category, scope, country]);
+  }, [category, scope, country, searchQ]);
 
   const inTopRows = myRank && rows.some((r) => r.user_id === myRank.user_id);
 
@@ -94,12 +99,25 @@ export function LeaderboardPage() {
             />
           </div>
         )}
+
+        <input
+          className="input"
+          type="search"
+          placeholder="Search player..."
+          value={searchQ}
+          onChange={(e) => setSearchQ(e.target.value)}
+          aria-label="Search player"
+          style={{ minWidth: 200, marginLeft: 'auto' }}
+        />
       </div>
 
-      {myRank && !inTopRows && (
-        <div className="alert alert-success">
-          Your Rank: <strong>#{myRank.rank}</strong> · {myRank.username} ·{' '}
-          <strong>{myRank.rating}</strong> ({myRank.wins}W / {myRank.draws}D / {myRank.losses}L)
+      {myRank && (
+        <div className="alert alert-success" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <Avatar url={myRank.avatar_url} name={myRank.display_name || myRank.username} size={28} />
+          <span>
+            Your Rank: <strong>#{myRank.rank}</strong> · {myRank.username} ·{' '}
+            <strong>{myRank.rating}</strong> ({myRank.wins}W / {myRank.draws}D / {myRank.losses}L)
+          </span>
         </div>
       )}
 
@@ -140,13 +158,26 @@ export function LeaderboardPage() {
                   >
                     <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700 }}>#{r.rank}</td>
                     <td style={{ padding: '0.55rem 0.5rem' }}>
-                      <Link to={`/member/${r.username}`}>
-                        {r.title ? `[${r.title}] ` : ''}
-                        {r.username}
+                      <Link
+                        to={`/member/${r.username}`}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+                      >
+                        <Avatar url={r.avatar_url} name={r.display_name || r.username} size={28} />
+                        <span>
+                          {r.title ? `[${r.title}] ` : ''}
+                          {r.username}
+                        </span>
                       </Link>
                     </td>
                     <td style={{ padding: '0.55rem 0.5rem', color: 'var(--text-secondary)' }}>
-                      {r.country_code || '—'}
+                      {r.country_code ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <span className={`fi fi-${r.country_code.toLowerCase()}`} />
+                          {r.country_code}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td style={{ padding: '0.55rem 0.5rem', fontWeight: 700 }}>{r.rating}</td>
                     <td style={{ padding: '0.55rem 0.5rem', color: 'var(--text-secondary)' }}>

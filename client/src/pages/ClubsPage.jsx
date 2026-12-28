@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function ClubsPage() {
@@ -148,9 +149,12 @@ export function ClubsPage() {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--accent)' }}>
-                  {c.name}
-                </h2>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <Avatar url={c.emblem_url} name={c.name} size={40} shape="square" />
+                  <h2 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--accent)' }}>
+                    {c.name}
+                  </h2>
+                </div>
                 <span className="badge-soon">{c.member_count} members</span>
               </div>
               <p style={{ margin: '0.5rem 0', color: 'var(--text-secondary)', fontSize: '0.92rem' }}>

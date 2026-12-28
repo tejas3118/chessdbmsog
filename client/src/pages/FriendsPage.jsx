@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import Avatar from '../components/Avatar.jsx';
 import { DmDrawer } from '../components/social/DmDrawer.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useGameSocket } from '../hooks/useGameSocket.js';
@@ -16,6 +17,7 @@ export function FriendsPage() {
   const [timeControls, setTimeControls] = useState([]);
 
   const [searchQ, setSearchQ] = useState('');
+  const [friendFilter, setFriendFilter] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [notice, setNotice] = useState({ type: '', text: '' });
   const [chatPeer, setChatPeer] = useState(initialChat || null);
@@ -221,8 +223,25 @@ export function FriendsPage() {
               No friends yet. Use the &quot;Add Friend&quot; tab to search for players!
             </p>
           ) : (
-            <div className="grid" style={{ gap: '0.6rem' }}>
-              {friends.map((f) => (
+            <div className="grid" style={{ gap: '0.75rem' }}>
+              <input
+                className="input"
+                type="search"
+                placeholder="Search friends by name or username..."
+                value={friendFilter}
+                onChange={(e) => setFriendFilter(e.target.value)}
+                aria-label="Search friends"
+              />
+              {friends
+                .filter((f) => {
+                  const q = friendFilter.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    f.username.toLowerCase().includes(q) ||
+                    (f.display_name || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((f) => (
                 <div
                   key={f.id}
                   style={{
@@ -236,7 +255,8 @@ export function FriendsPage() {
                     flexWrap: 'wrap',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <Avatar url={f.avatar_url} name={f.display_name || f.username} size={36} />
                     <span
                       title={f.online ? 'Online' : 'Offline'}
                       style={{

@@ -1,6 +1,6 @@
 export function createLeaderboardRepository(db) {
   return {
-    getLeaderboard({ category = 'rapid', scope = 'global', country = null, viewerUserId = null, limit = 50 }) {
+    getLeaderboard({ category = 'rapid', scope = 'global', country = null, q = null, viewerUserId = null, limit = 50 }) {
       const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
 
       let whereScope = '';
@@ -34,6 +34,7 @@ export function createLeaderboardRepository(db) {
             vl.title,
             vl.rating,
             u.country_code,
+            u.avatar_url,
             RANK() OVER (ORDER BY vl.rating DESC) AS rank,
             COALESCE(gs.wins, 0) AS wins,
             COALESCE(gs.draws, 0) AS draws,
@@ -48,9 +49,14 @@ export function createLeaderboardRepository(db) {
         )
       `;
 
+      const searchFilter = q && q.trim()
+        ? `WHERE LOWER(username) LIKE LOWER(?) OR LOWER(COALESCE(display_name, '')) LIKE LOWER(?)`
+        : '';
+      const searchParams = q && q.trim() ? [`%${q.trim()}%`, `%${q.trim()}%`] : [];
+
       const rows = db
-        .prepare(`${baseCte} SELECT * FROM Scoped ORDER BY rank ASC, username ASC LIMIT ?`)
-        .all(...params, safeLimit);
+        .prepare(`${baseCte} SELECT * FROM Scoped ${searchFilter} ORDER BY rank ASC, username ASC LIMIT ?`)
+        .all(...params, ...searchParams, safeLimit);
 
       let myRank = null;
       if (viewerUserId) {

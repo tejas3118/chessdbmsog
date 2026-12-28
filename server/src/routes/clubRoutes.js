@@ -20,6 +20,10 @@ const createPostSchema = z.object({
   body: z.string().trim().min(1).max(2000),
 });
 
+const createMessageSchema = z.object({
+  body: z.string().trim().min(1).max(500),
+});
+
 export function createClubRoutes({ clubService, authMiddleware, clubMiddleware }) {
   const router = Router();
   const { loadClub, requireClubRole } = clubMiddleware;
@@ -72,6 +76,36 @@ export function createClubRoutes({ clubService, authMiddleware, clubMiddleware }
       try {
         const data = clubService.joinClub(req.club, req.user.id);
         res.json(data);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/:slug/messages',
+    authMiddleware.requireAuth,
+    loadClub,
+    (req, res, next) => {
+      try {
+        const limit = req.query.limit ? Number(req.query.limit) : 50;
+        const data = clubService.listMessages(req.club, req.user.id, limit);
+        res.json(data);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/:slug/messages',
+    authMiddleware.requireAuth,
+    loadClub,
+    validateBody(createMessageSchema),
+    (req, res, next) => {
+      try {
+        const data = clubService.createMessage(req.club, req.user.id, req.validatedBody.body);
+        res.status(201).json(data);
       } catch (err) {
         next(err);
       }

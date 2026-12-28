@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ReportButton } from '../components/ReportButton.jsx';
 
@@ -65,6 +66,7 @@ export function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
+  const [friendNotice, setFriendNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -158,6 +160,22 @@ export function ProfilePage() {
 
   const { user, ratings, stats, clubs = [] } = profile;
   const isOwner = currentUser?.username === user.username;
+  const isOnline = user.last_online_at
+    ? Date.now() - new Date(user.last_online_at).getTime() < 5 * 60 * 1000
+    : false;
+
+  const handleAddFriend = async () => {
+    setFriendNotice('');
+    try {
+      await apiFetch('/api/friends/requests', {
+        method: 'POST',
+        body: JSON.stringify({ username: user.username }),
+      });
+      setFriendNotice('Friend request sent!');
+    } catch (err) {
+      setFriendNotice(err.message || 'Could not send friend request.');
+    }
+  };
   const winPct = totals.total ? (totals.wins / totals.total) * 100 : 0;
   const drawPct = totals.total ? (totals.draws / totals.total) * 100 : 0;
   const lossPct = totals.total ? (totals.losses / totals.total) * 100 : 0;
@@ -174,21 +192,53 @@ export function ProfilePage() {
             gap: '1rem',
           }}
         >
-          <div>
-            <h1 style={{ margin: '0 0 0.25rem' }}>
-              {user.title ? `[${user.title}] ` : ''}
-              {user.display_name}
-            </h1>
-            <p style={{ margin: '0 0 0.5rem', color: 'var(--text-secondary)' }}>
-              @{user.username}
-              {user.country_code ? ` · ${user.country_code}` : ''}
-              {` · Views: ${user.profile_views}`}
-            </p>
-            <p style={{ margin: 0 }}>
-              {user.bio || (
-                <span style={{ color: 'var(--text-muted)' }}>No bio yet.</span>
-              )}
-            </p>
+          <div style={{ display: 'flex', gap: '1rem', alignItems: 'flex-start' }}>
+            <Avatar url={user.avatar_url} name={user.display_name || user.username} size={64} />
+            <div>
+              <h1 style={{ margin: '0 0 0.25rem' }}>
+                {user.title ? `[${user.title}] ` : ''}
+                {user.display_name}
+              </h1>
+              <p style={{ margin: '0 0 0.5rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span>@{user.username}</span>
+                {user.country_code ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                    <span className={`fi fi-${user.country_code.toLowerCase()}`} />
+                    {user.country_code}
+                  </span>
+                ) : null}
+                <span>·</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: isOnline ? '#4ade80' : 'var(--text-muted)' }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: isOnline ? '#4ade80' : '#6b7280', display: 'inline-block' }} />
+                  {isOnline ? 'Online' : 'Offline'}
+                </span>
+                {user.created_at ? <span>· Joined {new Date(user.created_at).toLocaleDateString()}</span> : null}
+                <span>· Views: {user.profile_views}</span>
+              </p>
+              <p style={{ margin: 0 }}>
+                {user.bio || (
+                  <span style={{ color: 'var(--text-muted)' }}>No bio yet.</span>
+                )}
+              </p>
+              {!isOwner && currentUser ? (
+                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-primary" onClick={handleAddFriend}>
+                    Add Friend
+                  </button>
+                  <Link to={`/friends?chat=${encodeURIComponent(user.username)}`} className="btn btn-secondary">
+                    Message
+                  </Link>
+                  <Link to={`/play?challenge=${encodeURIComponent(user.username)}`} className="btn btn-secondary">
+                    Challenge
+                  </Link>
+                </div>
+              ) : null}
+              {friendNotice ? (
+                <p style={{ margin: '0.4rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  {friendNotice}
+                </p>
+              ) : null}
+            </div>
           </div>
           {isOwner && (
             <Link to="/settings" className="btn btn-secondary">

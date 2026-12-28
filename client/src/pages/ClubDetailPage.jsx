@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useGameSocket } from '../hooks/useGameSocket.js';
 
 export function ClubDetailPage() {
   const { slug } = useParams();
@@ -12,6 +14,9 @@ export function ClubDetailPage() {
   const [posts, setPosts] = useState([]);
   const [postsCursor, setPostsCursor] = useState(null);
   const [postBody, setPostBody] = useState('');
+  const [messages, setMessages] = useState([]);
+  const [chatBody, setChatBody] = useState('');
+  const [chatError, setChatError] = useState('');
 
   const [editingDesc, setEditingDesc] = useState(false);
   const [descInput, setDescInput] = useState('');
@@ -61,6 +66,68 @@ export function ClubDetailPage() {
       loadPosts(null, false);
     }
   }, [tab, detail?.isMember, loadPosts]);
+
+  const loadMessages = useCallback(async () => {
+    if (!detail?.isMember) return;
+    try {
+      const data = await apiFetch(`/api/clubs/${encodeURIComponent(slug)}/messages?limit=50`);
+      setMessages(data.messages || []);
+    } catch {
+      // non-members get 403
+    }
+  }, [slug, detail?.isMember]);
+
+  useEffect(() => {
+    if (tab === 'chat' && detail?.isMember) {
+      loadMessages();
+    }
+  }, [tab, detail?.isMember, loadMessages]);
+
+  const socketHandlers = useMemo(
+    () => ({
+      'club:message': (payload) => {
+        if (payload?.clubId === detail?.club?.id && payload?.message) {
+          setMessages((prev) =>
+            prev.some((m) => m.id === payload.message.id) ? prev : [...prev, payload.message]
+          );
+        }
+      },
+    }),
+    [detail?.club?.id]
+  );
+  const { emit } = useGameSocket(socketHandlers);
+
+  useEffect(() => {
+    const clubId = detail?.club?.id;
+    if (tab === 'chat' && detail?.isMember && clubId) {
+      emit('club:join', { clubId });
+      return () => {
+        emit('club:leave', { clubId });
+      };
+    }
+    return undefined;
+  }, [tab, detail?.isMember, detail?.club?.id, emit]);
+
+  const handleSendChat = async (e) => {
+    e.preventDefault();
+    setChatError('');
+    const trimmed = chatBody.trim();
+    if (!trimmed) return;
+    try {
+      const data = await apiFetch(`/api/clubs/${encodeURIComponent(slug)}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ body: trimmed }),
+      });
+      setChatBody('');
+      if (data?.message) {
+        setMessages((prev) =>
+          prev.some((m) => m.id === data.message.id) ? prev : [...prev, data.message]
+        );
+      }
+    } catch (err) {
+      setChatError(err.message || 'Failed to send message.');
+    }
+  };
 
   const handleJoin = async () => {
     setNotice({ type: '', text: '' });
@@ -164,12 +231,15 @@ export function ClubDetailPage() {
     <div className="grid" style={{ gap: '1.25rem' }}>
       <section className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <h1 style={{ margin: '0 0 0.25rem' }}>{club.name}</h1>
-            <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-              {club.member_count} members
-              {club.country_code ? ` · ${club.country_code}` : ''} · Owner: @{club.owner_username}
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+            <Avatar url={club.emblem_url} name={club.name} size={56} shape="square" />
+            <div>
+              <h1 style={{ margin: '0 0 0.25rem' }}>{club.name}</h1>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
+                {club.member_count} members
+                {club.country_code ? ` · ${club.country_code}` : ''} · Owner: @{club.owner_username}
+              </p>
+            </div>
           </div>
           {user && (
             <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -196,7 +266,7 @@ export function ClubDetailPage() {
       )}
 
       <div className="tabs" role="tablist">
-        {['about', 'members', 'posts'].map((t) => (
+        {(isMember ? ['about', 'members', 'posts', 'chat'] : ['about', 'members', 'posts']).map((t) => (
           <button
             key={t}
             type="button"
@@ -433,6 +503,57 @@ export function ClubDetailPage() {
               </div>
             </>
           )}
+        </div>
+      )}
+
+      {tab === 'chat' && isMember && (
+        <div className="card" style={{ display: 'grid', gap: '0.75rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Club Chat</h2>
+          {chatError && <div className="alert alert-error">{chatError}</div>}
+          <div
+            style={{
+              maxHeight: 360,
+              overflowY: 'auto',
+              display: 'grid',
+              gap: '0.5rem',
+              padding: '0.5rem',
+              background: 'var(--bg-surface-2)',
+              borderRadius: 'var(--radius)',
+            }}
+          >
+            {messages.length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--text-muted)' }}>No messages yet. Say hello!</p>
+            ) : (
+              messages.map((m) => (
+                <div key={m.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
+                  <Avatar url={m.avatar_url} name={m.display_name || m.username} size={28} />
+                  <div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                      <strong>{m.display_name || m.username}</strong>{' '}
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <div style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <form onSubmit={handleSendChat} style={{ display: 'flex', gap: '0.5rem' }}>
+            <input
+              className="input"
+              type="text"
+              placeholder="Write a message (max 500 chars)..."
+              value={chatBody}
+              onChange={(e) => setChatBody(e.target.value)}
+              maxLength={500}
+              style={{ flex: 1 }}
+            />
+            <button type="submit" className="btn btn-primary" disabled={!chatBody.trim()}>
+              Send
+            </button>
+          </form>
         </div>
       )}
     </div>
