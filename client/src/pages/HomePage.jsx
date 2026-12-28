@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
 import { apiFetch } from '../api/client.js';
+import { GameHistoryTable } from '../components/chess/GameHistoryTable.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -146,60 +147,7 @@ export function HomePage() {
                 No completed games yet. Start a live or bot game!
               </p>
             ) : (
-              <div className="grid" style={{ gap: '0.5rem' }}>
-                {recentGames.map((g) => (
-                  <div
-                    key={g.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '0.5rem 0.7rem',
-                      background: 'var(--bg-surface-2)',
-                      borderRadius: 'var(--radius)',
-                      gap: '0.5rem',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <div style={{ fontSize: '0.9rem' }}>
-                      <strong
-                        style={{
-                          textTransform: 'uppercase',
-                          marginRight: '0.45rem',
-                          color:
-                            g.user_result === 'win'
-                              ? 'var(--accent)'
-                              : g.user_result === 'loss'
-                              ? 'var(--danger)'
-                              : 'var(--text-secondary)',
-                        }}
-                      >
-                        {g.user_result}
-                      </strong>
-                      <span>vs {g.opponent_name}</span>
-                      <span style={{ color: 'var(--text-muted)', marginLeft: '0.4rem' }}>
-                        · {g.time_control_label}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', gap: '0.35rem' }}>
-                      <Link
-                        to={`/game/${g.id}/review`}
-                        className="btn btn-secondary"
-                        style={{ padding: '0.25rem 0.55rem', fontSize: '0.8rem' }}
-                      >
-                        Review
-                      </Link>
-                      <Link
-                        to={`/game/${g.id}/replay`}
-                        className="btn btn-secondary"
-                        style={{ padding: '0.25rem 0.55rem', fontSize: '0.8rem' }}
-                      >
-                        Replay
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <GameHistoryTable games={recentGames} />
             )}
           </section>
         </div>

@@ -1,4 +1,25 @@
 import { Chess } from 'chess.js';
+import ecoOpenings from '../data/ecoOpenings.json';
+
+export function findOpening(moves = []) {
+  if (!Array.isArray(moves) || moves.length === 0) return null;
+  const sans = moves.map((m) => (typeof m === 'string' ? m : m.san));
+  let best = null;
+  for (const entry of ecoOpenings) {
+    if (entry.moves.length > sans.length) continue;
+    let match = true;
+    for (let i = 0; i < entry.moves.length; i++) {
+      if (sans[i] !== entry.moves[i]) {
+        match = false;
+        break;
+      }
+    }
+    if (match && (!best || entry.moves.length > best.moves.length)) {
+      best = entry;
+    }
+  }
+  return best ? { eco: best.eco, name: best.name } : null;
+}
 
 export function parsePgnOrFen(rawInput) {
   const text = String(rawInput || '').trim();

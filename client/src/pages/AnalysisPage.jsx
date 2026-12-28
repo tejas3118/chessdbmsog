@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
+import { apiFetch } from '../api/client.js';
 import { GameBoard } from '../components/chess/GameBoard.jsx';
 import { EvalBar } from '../components/chess/EvalBar.jsx';
 import { MoveList } from '../components/chess/MoveList.jsx';
@@ -9,6 +11,7 @@ import { createStockfishEngine } from '../engine/stockfish.js';
 import { findCheckSquare } from '../hooks/useChessGame.js';
 import {
   evalBarWhitePercent,
+  findOpening,
   formatScore,
   getPositionStatus,
   parsePgnOrFen,
@@ -98,6 +101,8 @@ function fenToPositionObj(fen) {
 
 export function AnalysisPage() {
   const { preferences } = useAuth();
+  const [searchParams] = useSearchParams();
+  const gameIdParam = searchParams.get('gameId');
   const engineRef = useRef(null);
 
   const [tab, setTab] = useState('analysis'); // 'analysis' | 'editor'
@@ -105,6 +110,7 @@ export function AnalysisPage() {
   const [moves, setMoves] = useState([]);
   const [viewPly, setViewPly] = useState(0);
   const [orientation, setOrientation] = useState('white');
+  const [showBestArrow, setShowBestArrow] = useState(true);
 
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState('');
@@ -147,6 +153,24 @@ export function AnalysisPage() {
       checkSquare: findCheckSquare(chess),
     };
   }, [initialFen, moves, viewPly]);
+
+  useEffect(() => {
+    if (!gameIdParam) return;
+    apiFetch(`/api/games/${encodeURIComponent(gameIdParam)}`)
+      .then((data) => {
+        const g = data.game;
+        if (!g) return;
+        setInitialFen(g.initial_fen || START_FEN);
+        const loaded = (g.moves || []).map((m) => ({
+          ply: m.ply,
+          san: m.san,
+          uci: m.uci,
+        }));
+        setMoves(loaded);
+        setViewPly(loaded.length);
+      })
+      .catch(() => {});
+  }, [gameIdParam]);
 
   useEffect(() => {
     engineRef.current = createStockfishEngine();
@@ -317,6 +341,9 @@ export function AnalysisPage() {
   };
 
   const topLine = engineLines[0] || null;
+  const opening = useMemo(() => findOpening(moves.slice(0, viewPly)), [moves, viewPly]);
+  const bestMoveUci =
+    showBestArrow && !positionStatus.isGameOver ? topLine?.pv?.[0] || null : null;
   const whitePct = positionStatus.isGameOver
     ? positionStatus.whitePercent
     : evalBarWhitePercent(topLine);
@@ -366,6 +393,7 @@ export function AnalysisPage() {
               orientation={orientation}
               lastMove={derived.lastMove}
               checkSquare={derived.checkSquare}
+              bestMove={bestMoveUci}
               preferences={preferences}
               getLegalTargets={getLegalTargets}
               isPromotionMove={isPromotionMove}
@@ -391,6 +419,16 @@ export function AnalysisPage() {
               >
                 Reset Start Position
               </button>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', margin: 0 }}>
+                <input
+                  id="analysis-best-arrow"
+                  name="showBestArrow"
+                  type="checkbox"
+                  checked={showBestArrow}
+                  onChange={(e) => setShowBestArrow(e.target.checked)}
+                />
+                Best Move Arrow
+              </label>
             </div>
           </div>
 
@@ -469,6 +507,12 @@ export function AnalysisPage() {
                 </div>
               )}
             </div>
+
+            {opening && (
+              <div className="card" style={{ padding: '0.5rem 0.75rem', fontSize: '0.9rem' }}>
+                <strong>{opening.eco}</strong> · {opening.name}
+              </div>
+            )}
 
             <MoveList history={moves} viewPly={viewPly} onSelectPly={setViewPly} />
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
+import { GameHistoryTable } from '../components/chess/GameHistoryTable.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function ArchivePage() {
@@ -142,54 +143,7 @@ export function ArchivePage() {
             No finished games match these filters.
           </p>
         ) : (
-          <div className="grid" style={{ gap: '0.5rem' }}>
-            {items.map((g) => (
-              <div
-                key={g.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '0.65rem 0.85rem',
-                  background: 'var(--bg-surface-2)',
-                  borderRadius: 'var(--radius)',
-                  gap: '0.75rem',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div>
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      minWidth: 46,
-                      fontWeight: 800,
-                      textTransform: 'uppercase',
-                      color:
-                        g.user_result === 'win'
-                          ? 'var(--accent)'
-                          : g.user_result === 'loss'
-                          ? 'var(--danger)'
-                          : 'var(--text-secondary)',
-                    }}
-                  >
-                    {g.user_result}
-                  </span>
-                  <strong>
-                    vs {g.opponent_name}
-                    {g.opponent_type === 'bot' ? ` (Bot ${g.opponent_bot_elo})` : ''}
-                  </strong>{' '}
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                    · {g.time_control_label} ({g.time_class}) · {g.user_color} ·{' '}
-                    {g.ply_count} plies · {g.termination}
-                  </span>
-                </div>
-                <Link to={`/game/${g.id}/replay`} className="btn btn-secondary">
-                  Replay
-                </Link>
-                <Link to={`/game/${g.id}/review`} className="btn btn-primary">Review</Link>
-              </div>
-            ))}
-          </div>
+          <GameHistoryTable games={items} />
         )}
 
         {nextCursor && (

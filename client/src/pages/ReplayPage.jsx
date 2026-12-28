@@ -200,6 +200,12 @@ export function ReplayPage() {
             <button type="button" className="btn btn-secondary" onClick={handleCopyFen}>
               {copyMsg || 'Copy FEN'}
             </button>
+            <Link to={`/game/${game.id}/review`} className="btn btn-secondary">
+              Review
+            </Link>
+            <Link to={`/analysis?gameId=${game.id}`} className="btn btn-secondary">
+              Analyze
+            </Link>
           </div>
         </div>
       </div>

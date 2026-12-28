@@ -39,6 +39,9 @@ export function GameReviewPage() {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [ply, setPly] = useState(0);
+  const [showBest, setShowBest] = useState(true);
+  const [retrying, setRetrying] = useState(false);
+  const [retryFeedback, setRetryFeedback] = useState('');
   const [error, setError] = useState('');
   const [unsaved, setUnsaved] = useState(false);
   const job = useRef(null);
@@ -110,8 +113,40 @@ export function GameReviewPage() {
   const badgeStyle = classificationStyle(selectedMove?.classification);
   const evaluation = review?.eval_series?.[ply];
   const score = evaluation ? { scoreCp: evaluation.cp, mate: evaluation.mate } : null;
-  const counts = {};
-  for (const move of history) if (move.classification) counts[move.classification] = (counts[move.classification] || 0) + 1;
+  const whiteCounts = {};
+  const blackCounts = {};
+  for (let i = 0; i < history.length; i++) {
+    const cls = history[i].classification;
+    if (!cls) continue;
+    const isWhite = i % 2 === 0;
+    if (isWhite) whiteCounts[cls] = (whiteCounts[cls] || 0) + 1;
+    else blackCounts[cls] = (blackCounts[cls] || 0) + 1;
+  }
+
+  const isMistake = ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(selectedMove?.classification);
+  const prevEval = ply > 0 ? review?.eval_series?.[ply - 1] : null;
+  const bestUciForPly = showBest ? (retrying ? prevEval?.bestmove : evaluation?.bestmove) : null;
+
+  const verdict = review
+    ? review.white_accuracy >= review.black_accuracy + 5
+      ? `White played more accurately (${review.white_accuracy.toFixed(1)}% vs ${review.black_accuracy.toFixed(1)}%).`
+      : review.black_accuracy >= review.white_accuracy + 5
+      ? `Black played more accurately (${review.black_accuracy.toFixed(1)}% vs ${review.white_accuracy.toFixed(1)}%).`
+      : `Closely contested game (${review.white_accuracy.toFixed(1)}% vs ${review.black_accuracy.toFixed(1)}%).`
+    : null;
+
+  const handleRetryMove = (from, to, promotion) => {
+    if (!retrying || ply <= 0) return false;
+    const uci = `${from}${to}${promotion || ''}`;
+    const expected = prevEval?.bestmove;
+    if (expected && uci.toLowerCase() === expected.toLowerCase()) {
+      setRetryFeedback('Great! That is the best move.');
+      setRetrying(false);
+    } else {
+      setRetryFeedback('Not quite — try another move or click Show Best Move.');
+    }
+    return false;
+  };
   return (
     <div className="grid" style={{ gap: '1rem' }}>
       <h1>Game #{game.id} Review</h1>
@@ -130,8 +165,10 @@ export function GameReviewPage() {
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'flex-start' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
           <EvalBar whitePct={evalBarWhitePercent(score)} label={score ? formatScore(score) : '—'} />
-          <GameBoard fen={positions[ply]} readOnly preferences={preferences} boardWidth={460}
-            bestMove={evaluation?.bestmove}
+          <GameBoard fen={retrying && ply > 0 ? positions[ply - 1] : positions[ply]}
+            readOnly={!retrying} preferences={preferences} boardWidth={460}
+            bestMove={bestUciForPly}
+            onMove={handleRetryMove}
             reviewBadge={badgeStyle && selectedMove?.uci ? {
               ...badgeStyle, square: selectedMove.uci.slice(2, 4), label: selectedMove.classification,
             } : null} />
@@ -140,9 +177,23 @@ export function GameReviewPage() {
           {review && <>
             <EvalGraph series={review.eval_series} selected={ply} onSelect={setPly} />
             <div className="card">
-              <strong>Accuracy</strong>
-              <p>White {review.white_accuracy.toFixed(1)}% · Black {review.black_accuracy.toFixed(1)}%</p>
-              <div>{Object.entries(counts).map(([label, n]) => <span key={label} style={{ marginRight: 12 }}>{label}: {n}</span>)}</div>
+              <strong>Accuracy &amp; Verdict</strong>
+              <p style={{ margin: '0.35rem 0' }}>{verdict}</p>
+              <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+                <div><strong>White:</strong> {Object.entries(whiteCounts).map(([l, n]) => `${l}: ${n}`).join(' · ') || '—'}</div>
+                <div><strong>Black:</strong> {Object.entries(blackCounts).map(([l, n]) => `${l}: ${n}`).join(' · ') || '—'}</div>
+              </div>
+              {isMistake && (
+                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.6rem' }}>
+                  <button type="button" className="btn btn-secondary" onClick={() => setShowBest((v) => !v)}>
+                    {showBest ? 'Hide Best Move' : 'Show Best Move'}
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={() => { setRetrying((r) => !r); setRetryFeedback(''); }}>
+                    {retrying ? 'Cancel Retry' : 'Retry'}
+                  </button>
+                </div>
+              )}
+              {retryFeedback && <p style={{ margin: '0.5rem 0 0', fontWeight: 600 }}>{retryFeedback}</p>}
             </div>
           </>}
           <MoveList history={history} viewPly={ply} onSelectPly={setPly} />

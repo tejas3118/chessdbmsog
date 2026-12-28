@@ -368,8 +368,27 @@ export function createGameRepository(db) {
           g.is_rated,
           g.result,
           g.termination,
+          g.pgn,
           tc.label AS time_control_label,
           tc.time_class,
+          rw.rating AS white_rating,
+          rb.rating AS black_rating,
+          wu.username AS white_username,
+          bu.username AS black_username,
+          wu.avatar_url AS white_avatar_url,
+          bu.avatar_url AS black_avatar_url,
+          wu.country_code AS white_country_code,
+          bu.country_code AS black_country_code,
+          b.name AS bot_name,
+          b.elo AS bot_elo,
+          gr.white_accuracy,
+          gr.black_accuracy,
+          (
+            SELECT GROUP_CONCAT(san, ' ')
+            FROM (
+              SELECT m.san FROM moves m WHERE m.game_id = g.id AND m.ply <= 6 ORDER BY m.ply ASC
+            )
+          ) AS opening_moves,
           CASE WHEN g.white_user_id = ? THEN 'white' ELSE 'black' END AS user_color,
           CASE
             WHEN g.result = '1/2-1/2' THEN 'draw'
@@ -395,6 +414,9 @@ export function createGameRepository(db) {
         LEFT JOIN users wu ON wu.id = g.white_user_id
         LEFT JOIN users bu ON bu.id = g.black_user_id
         LEFT JOIN bots b ON b.id = g.bot_id
+        LEFT JOIN ratings rw ON rw.user_id = g.white_user_id AND rw.category = tc.time_class
+        LEFT JOIN ratings rb ON rb.user_id = g.black_user_id AND rb.category = tc.time_class
+        LEFT JOIN game_reviews gr ON gr.game_id = g.id
         WHERE ${conditions.join(' AND ')}
         ORDER BY g.started_at DESC, g.id DESC
         LIMIT ?
