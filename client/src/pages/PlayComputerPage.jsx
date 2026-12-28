@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Chessboard } from 'react-chessboard';
+import Avatar from '../components/Avatar.jsx';
 import { Chess } from 'chess.js';
 import { apiFetch } from '../api/client.js';
 import { GameBoard } from '../components/chess/GameBoard.jsx';
@@ -40,8 +42,10 @@ function BotAvatar({ name, elo }) {
 }
 
 function getBotEngineConfig(elo) {
-  if (elo < 600) return { skillLevel: 0, limitStrength: false, depth: 1, delayMs: 350 };
-  if (elo < 1000) return { skillLevel: 2, limitStrength: false, depth: 2, delayMs: 400 };
+  if (elo <= 400) return { skillLevel: 0, limitStrength: false, depth: 1, delayMs: 350 };
+  if (elo <= 500) return { skillLevel: 1, limitStrength: false, depth: 1, delayMs: 375 };
+  if (elo <= 800) return { skillLevel: 2, limitStrength: false, depth: 2, delayMs: 400 };
+  if (elo <= 900) return { skillLevel: 3, limitStrength: false, depth: 3, delayMs: 425 };
   if (elo < 1300) return { skillLevel: 5, limitStrength: false, depth: 4, delayMs: 450 };
   if (elo < 1650) return { skillLevel: null, limitStrength: true, uciElo: elo, depth: 6, delayMs: 500 };
   if (elo < 2000) return { skillLevel: null, limitStrength: true, uciElo: elo, depth: 8, delayMs: 550 };
@@ -51,6 +55,10 @@ function getBotEngineConfig(elo) {
 export function PlayComputerPage() {
   const { user, preferences } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isCoachMode = searchParams.get('mode') === 'coach';
+  const [coachLevel, setCoachLevel] = useState('Balanced');
+  const [openGroups, setOpenGroups] = useState({});
   const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
   const soundVolume = preferences?.sound_volume ?? 80;
   const engineRef = useRef(null);
@@ -59,6 +67,11 @@ export function PlayComputerPage() {
   const [categories, setCategories] = useState([]);
   const [timeControls, setTimeControls] = useState([]);
   const [selectedBotId, setSelectedBotId] = useState(null);
+
+  const selectedBot = useMemo(
+    () => categories.flatMap((c) => c.bots || []).find((b) => b.id === selectedBotId) || null,
+    [categories, selectedBotId]
+  );
   const [colorChoice, setColorChoice] = useState('white'); // white | black | random
   const [selectedTcId, setSelectedTcId] = useState('');
   const [loadingLobby, setLoadingLobby] = useState(true);
@@ -135,22 +148,37 @@ export function PlayComputerPage() {
     };
   }, [activeGame, moves, viewPly]);
 
-  // Client-side display-only clock ticking
+  // Client-side clock ticking with timeout enforcement
   useEffect(() => {
     if (!activeGame || gameOver || !selectedTcId) return undefined;
     let last = Date.now();
+    const handleTimeout = (flaggedColor) => {
+      const result = flaggedColor === 'w' ? '0-1' : '1-0';
+      setGameOver({ result, reason: 'timeout' });
+      setModalDismissed(false);
+      playChessSound('end', soundEnabled, soundVolume);
+      apiFetch(`/api/games/${activeGame.id}/resign`, { method: 'POST' }).catch(() => {});
+    };
     const id = setInterval(() => {
       const now = Date.now();
       const delta = now - last;
       last = now;
       if (derived.turn === 'w') {
-        setWhiteTimeMs((t) => Math.max(0, t - delta));
+        setWhiteTimeMs((t) => {
+          const next = Math.max(0, t - delta);
+          if (next === 0 && t > 0) handleTimeout('w');
+          return next;
+        });
       } else {
-        setBlackTimeMs((t) => Math.max(0, t - delta));
+        setBlackTimeMs((t) => {
+          const next = Math.max(0, t - delta);
+          if (next === 0 && t > 0) handleTimeout('b');
+          return next;
+        });
       }
-    }, 250);
+    }, 100);
     return () => clearInterval(id);
-  }, [activeGame, gameOver, derived.turn, selectedTcId]);
+  }, [activeGame, gameOver, derived.turn, selectedTcId, soundEnabled, soundVolume]);
 
   const requestBotReply = useCallback(
     async (gameObj, botObj, currentFen) => {
@@ -375,86 +403,164 @@ export function PlayComputerPage() {
           <div className="card">Loading bots...</div>
         ) : (
           <>
-            <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'end' }}>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label htmlFor="bot-color">Play As</label>
-                <select
-                  id="bot-color"
-                  value={colorChoice}
-                  onChange={(e) => setColorChoice(e.target.value)}
-                >
-                  <option value="white">White</option>
-                  <option value="black">Black</option>
-                  <option value="random">Random</option>
-                </select>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label htmlFor="bot-tc">Display Timer (Optional)</label>
-                <select
-                  id="bot-tc"
-                  value={selectedTcId}
-                  onChange={(e) => setSelectedTcId(e.target.value)}
-                >
-                  <option value="">No Timer</option>
-                  {timeControls.map((tc) => (
-                    <option key={tc.id} value={tc.id}>
-                      {tc.label} ({tc.time_class})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!selectedBotId}
-                onClick={handleStart}
-              >
-                Start Game
-              </button>
-            </div>
-
-            {categories.map((cat) => (
-              <section key={cat.id}>
-                <h2 style={{ margin: '0 0 0.65rem', fontSize: '1.1rem' }}>
-                  {cat.name}
-                </h2>
-                <div className="grid grid-2">
-                  {cat.bots.map((b) => {
-                    const selected = selectedBotId === b.id;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => setSelectedBotId(b.id)}
-                        className="card"
-                        style={{
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          borderColor: selected ? 'var(--accent)' : 'var(--border)',
-                          background: selected ? 'var(--bg-surface-2)' : 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <BotAvatar name={b.name} elo={b.elo} />
-                            <strong>{b.name}</strong>
-                          </div>
-                          <span className="badge-soon">{b.elo} Elo</span>
-                        </div>
-                        {b.personality_quote && (
-                          <p style={{ margin: '0.45rem 0 0', fontSize: '0.88rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                            &ldquo;{b.personality_quote}&rdquo;
-                          </p>
-                        )}
-                      </button>
-                    );
-                  })}
+            <div className="play-shell">
+              <div className="play-landing-board-col">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="play-landing-player">
+                    <Avatar name={isCoachMode ? 'Coach' : (selectedBot?.name || 'Bot')} size={32} shape="square" />
+                    <span className="play-landing-name">
+                      {isCoachMode ? `Coach (${coachLevel})` : (selectedBot ? `${selectedBot.name} (${selectedBot.elo})` : 'Bot')}
+                    </span>
+                  </div>
+                  <span className="stat-value" style={{ fontSize: '1.1rem', background: 'var(--bg-surface)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
+                    10:00
+                  </span>
                 </div>
+
+                <div className="play-landing-board">
+                  <Chessboard
+                    id="bot-lobby-board"
+                    position="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+                    arePiecesDraggable={false}
+                    showBoardNotation={true}
+                    customLightSquareStyle={{ backgroundColor: '#ebecd0' }}
+                    customDarkSquareStyle={{ backgroundColor: '#779556' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="play-landing-player">
+                    <Avatar url={user?.avatar_url} name={user?.username || 'Player'} size={32} shape="square" />
+                    <span className="play-landing-name">{user?.username || 'Player'}</span>
+                    {user?.country_code && (
+                      <span className={`fi fi-${user.country_code.toLowerCase()}`} title={user.country_code.toUpperCase()} />
+                    )}
+                  </div>
+                  <span className="stat-value" style={{ fontSize: '1.1rem', background: 'var(--bg-surface)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
+                    10:00
+                  </span>
+                </div>
+              </div>
+
+              <section className="card play-panel" aria-label={isCoachMode ? 'Play Coach' : 'Play Bots'}>
+                {isCoachMode ? (
+                  <>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                      <Avatar name="Coach" size={40} shape="square" />
+                      <div>
+                        <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Play Coach</h2>
+                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Hints coming soon</span>
+                      </div>
+                    </div>
+                    <div className="speech-bubble">
+                      &ldquo;Choose a level and let&apos;s play a training game!&rdquo;
+                    </div>
+                    <div style={{ display: 'grid', gap: '0.5rem' }}>
+                      {['Casual', 'Balanced', 'Challenging'].map((lvl) => (
+                        <button
+                          key={lvl}
+                          type="button"
+                          className={`btn ${coachLevel === lvl ? 'btn-primary' : 'btn-secondary'} hero-stack-btn`}
+                          onClick={() => {
+                            setCoachLevel(lvl);
+                            const allBots = categories.flatMap((c) => c.bots || []);
+                            if (allBots.length > 0) {
+                              const idx = lvl === 'Casual' ? 0 : lvl === 'Balanced' ? Math.floor(allBots.length / 2) : allBots.length - 1;
+                              setSelectedBotId(allBots[idx].id);
+                            }
+                          }}
+                        >
+                          {lvl}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary hero-start-btn"
+                      disabled={!selectedBotId}
+                      onClick={handleStart}
+                    >
+                      Play
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {selectedBot && (
+                      <div style={{ display: 'grid', gap: '0.5rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <BotAvatar name={selectedBot.name} elo={selectedBot.elo} />
+                          <div>
+                            <strong>{selectedBot.name}</strong>{' '}
+                            <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>({selectedBot.elo})</span>
+                          </div>
+                        </div>
+                        {selectedBot.personality_quote && (
+                          <div className="speech-bubble">&ldquo;{selectedBot.personality_quote}&rdquo;</div>
+                        )}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'grid', gap: '0.55rem', maxHeight: 320, overflowY: 'auto' }}>
+                      {categories.map((cat) => {
+                        const isOpen = openGroups[cat.id] !== false;
+                        return (
+                          <div key={cat.id}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ width: '100%', justifyContent: 'space-between', padding: '0.4rem 0.65rem', fontSize: '0.85rem' }}
+                              onClick={() => setOpenGroups((g) => ({ ...g, [cat.id]: !isOpen }))}
+                            >
+                              <span>{cat.name}</span>
+                              <span>{isOpen ? '▾' : '▸'}</span>
+                            </button>
+                            {isOpen && (
+                              <div className="bot-avatar-grid" style={{ marginTop: '0.45rem' }}>
+                                {cat.bots.map((b) => (
+                                  <button
+                                    key={b.id}
+                                    type="button"
+                                    className={`bot-tile ${selectedBotId === b.id ? 'selected' : ''}`}
+                                    onClick={() => setSelectedBotId(b.id)}
+                                  >
+                                    <BotAvatar name={b.name} elo={b.elo} />
+                                    <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
+                                      {b.name}
+                                    </span>
+                                    <span style={{ color: 'var(--text-muted)' }}>{b.elo}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label htmlFor="bot-tc">Time</label>
+                      <select id="bot-tc" value={selectedTcId} onChange={(e) => setSelectedTcId(e.target.value)}>
+                        <option value="">No Timer</option>
+                        {timeControls.map((tc) => (
+                          <option key={tc.id} value={tc.id}>
+                            {tc.label} ({tc.time_class})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn btn-primary hero-start-btn"
+                      disabled={!selectedBotId}
+                      onClick={handleStart}
+                    >
+                      Play
+                    </button>
+                  </>
+                )}
               </section>
-            ))}
+            </div>
           </>
         )}
       </div>

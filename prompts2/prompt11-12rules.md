@@ -1,0 +1,7 @@
+- Existing app. Edit current components; no rebuild, duplicate sidebar or duplicate routes.
+- Front end only. Do not change database, APIs, authentication, matchmaking or chess logic.
+- Keep all existing features and URLs working.
+- No fake features or ads. Missing pages appear disabled with a "Soon" tag.
+- Use original icons and ChessDB branding, not Chess.com assets.
+- No new dependencies unless essential. Read only relevant files. Keep replies short; do not print whole files.
+- After each task: run the app, test what changed, check console errors, keep the dev server running, and give the exact localhost link from the terminal after confirming the page loads. List changed files and unfinished items.

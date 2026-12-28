@@ -1,17 +1,41 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useGameSocket } from '../hooks/useGameSocket.js';
 import { NotificationBell } from './social/NotificationBell.jsx';
 
-function NavIcon({ name }) {
+function NavIcon({ name, size = 22 }) {
+  const colors = {
+    home: '#81b64c',
+    play: '#81b64c',
+    puzzles: '#f59e0b',
+    learn: '#38bdf8',
+    train: '#a78bfa',
+    watch: '#fb7185',
+    community: '#34d399',
+    other: '#9ca3af',
+    trial: '#38bdf8',
+    archive: '#60a5fa',
+    leaderboard: '#fbbf24',
+    friends: '#34d399',
+    clubs: '#f472b6',
+    analysis: '#a78bfa',
+    bots: '#38bdf8',
+    daily: '#81b64c',
+    reports: '#f87171',
+    stats: '#38bdf8',
+    users: '#fbbf24',
+    profile: '#e5e7eb',
+    settings: '#9ca3af',
+    logout: '#f87171',
+  };
   const props = {
-    width: 18,
-    height: 18,
+    width: size,
+    height: size,
     viewBox: '0 0 24 24',
     fill: 'none',
-    stroke: 'currentColor',
+    stroke: colors[name] || '#9ca3af',
     strokeWidth: 2,
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
@@ -22,7 +46,21 @@ function NavIcon({ name }) {
     case 'home':
       return <svg {...props}><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>;
     case 'play':
-      return <svg {...props}><polygon points="5 3 19 12 5 21 5 3" /></svg>;
+      return <svg {...props}><polygon points="6 4 20 12 6 20 6 4" fill={colors.play} fillOpacity="0.22" /></svg>;
+    case 'puzzles':
+      return <svg {...props}><path d="M19.4 7.8a1 1 0 0 0 .3.9l1.6 1.6a2.4 2.4 0 0 1 0 3.4l-1.6 1.6a1 1 0 0 1-.9.3" /><rect x="4" y="4" width="16" height="16" rx="3" /></svg>;
+    case 'learn':
+      return <svg {...props}><path d="M22 10v6M2 10l10-5 10 5-10 5z" /><path d="M6 12v5c3 3 9 3 12 0v-5" /></svg>;
+    case 'train':
+      return <svg {...props}><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12" /></svg>;
+    case 'watch':
+      return <svg {...props}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg>;
+    case 'community':
+      return <svg {...props}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
+    case 'other':
+      return <svg {...props}><circle cx="5" cy="12" r="1.5" fill={colors.other} /><circle cx="12" cy="12" r="1.5" fill={colors.other} /><circle cx="19" cy="12" r="1.5" fill={colors.other} /></svg>;
+    case 'trial':
+      return <svg {...props}><polygon points="12 2 22 9 12 22 2 9 12 2" fill={colors.trial} fillOpacity="0.2" /></svg>;
     case 'archive':
       return <svg {...props}><polyline points="21 8 21 21 3 21 3 8" /><rect x="1" y="3" width="22" height="5" /><line x1="10" y1="12" x2="14" y2="12" /></svg>;
     case 'leaderboard':
@@ -31,10 +69,12 @@ function NavIcon({ name }) {
       return <svg {...props}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
     case 'clubs':
       return <svg {...props}><path d="M12 2l3 7h7l-5.5 4.5 2 7L12 16l-6.5 4.5 2-7L2 9h7z" /></svg>;
-    case 'puzzles':
-      return <svg {...props}><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z" /></svg>;
     case 'analysis':
       return <svg {...props}><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>;
+    case 'bots':
+      return <svg {...props}><rect x="4" y="8" width="16" height="12" rx="2" /><path d="M12 2v6M9 14h.01M15 14h.01" /></svg>;
+    case 'daily':
+      return <svg {...props}><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>;
     case 'reports':
       return <svg {...props}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>;
     case 'stats':
@@ -56,11 +96,16 @@ export function Layout() {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [activeFlyout, setActiveFlyout] = useState(null);
+  const [mobileExpanded, setMobileExpanded] = useState(null);
   const [incomingChallenge, setIncomingChallenge] = useState(null);
   const [searchQ, setSearchQ] = useState('');
   const [searchResults, setSearchResults] = useState(null);
   const searchWrapRef = useRef(null);
+  const sidebarRef = useRef(null);
+  const closeTimerRef = useRef(null);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const socketHandlers = useMemo(
     () => ({
@@ -89,6 +134,26 @@ export function Layout() {
     }, 200);
     return () => clearTimeout(timer);
   }, [searchQ]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setActiveFlyout(null);
+        setSidebarOpen(false);
+      }
+    };
+    const handleClickOutside = (e) => {
+      if (sidebarRef.current && !sidebarRef.current.contains(e.target)) {
+        setActiveFlyout(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   const handleAcceptChallenge = async () => {
     if (!incomingChallenge) return;
@@ -122,41 +187,162 @@ export function Layout() {
     navigate('/login');
   };
 
-  const mainNav = [
-    { label: 'Home', to: '/home', icon: 'home' },
-    { label: 'Play', to: '/play', icon: 'play' },
-    { label: 'Archive', to: '/games/archive', icon: 'archive' },
-    { label: 'Leaderboard', to: '/leaderboard', icon: 'leaderboard' },
-    { label: 'Friends', to: '/friends', icon: 'friends' },
-    { label: 'Clubs', to: '/clubs', icon: 'clubs' },
-    { label: 'Puzzles', to: '/puzzles', icon: 'puzzles' },
-    { label: 'Analysis', to: '/analysis', icon: 'analysis' },
-  ];
+  const adminItems = useMemo(() => {
+    const items = [];
+    if (['moderator', 'admin'].includes(user?.role)) {
+      items.push({ label: 'Reports', to: '/admin/reports', icon: 'reports' });
+    }
+    if (user?.role === 'admin') {
+      items.push(
+        { label: 'Admin stats', to: '/admin/stats', icon: 'stats' },
+        { label: 'Manage users', to: '/admin/users', icon: 'users' }
+      );
+    }
+    return items;
+  }, [user?.role]);
 
-  const adminNav = [
-    ...(['moderator', 'admin'].includes(user?.role)
-      ? [{ label: 'Reports', to: '/admin/reports', icon: 'reports' }]
-      : []),
-    ...(user?.role === 'admin'
-      ? [
-          { label: 'Admin stats', to: '/admin/stats', icon: 'stats' },
-          { label: 'Manage users', to: '/admin/users', icon: 'users' },
-        ]
-      : []),
-  ];
+  const navCategories = useMemo(
+    () => [
+      {
+        key: 'play',
+        label: 'Play',
+        to: '/play',
+        icon: 'play',
+        matchPaths: ['/play', '/games/archive'],
+        items: [
+          { label: 'Play Online', to: '/play/online', icon: 'play' },
+          { label: 'Play Bots', to: '/play/computer', icon: 'bots' },
+          { label: 'Play Coach', disabled: true, icon: 'learn' },
+          { divider: true },
+          { label: 'Stats', disabled: true, icon: 'stats' },
+          { label: 'Tournaments', disabled: true, icon: 'leaderboard' },
+          { label: 'Variants', disabled: true, icon: 'puzzles' },
+          { label: 'Game History', to: '/games/archive', icon: 'archive' },
+        ],
+      },
+      {
+        key: 'puzzles',
+        label: 'Puzzles',
+        icon: 'puzzles',
+        matchPaths: ['/puzzles'],
+        items: [
+          { label: 'Puzzles', to: '/puzzles', icon: 'puzzles' },
+          { label: 'Daily Puzzle', to: '/puzzles/daily', icon: 'daily' },
+          { label: 'Puzzle Rush', disabled: true, icon: 'puzzles' },
+          { label: 'Puzzle Battle', disabled: true, icon: 'puzzles' },
+          { label: 'Custom Puzzles', disabled: true, icon: 'puzzles' },
+        ],
+      },
+      {
+        key: 'learn',
+        label: 'Learn',
+        icon: 'learn',
+        matchPaths: [],
+        items: [
+          { label: 'Lessons', disabled: true, icon: 'learn' },
+          { label: 'Play Coach', disabled: true, icon: 'learn' },
+          { label: 'Openings', disabled: true, icon: 'learn' },
+        ],
+      },
+      {
+        key: 'train',
+        label: 'Train',
+        icon: 'train',
+        matchPaths: ['/analysis'],
+        items: [
+          { label: 'Courses', disabled: true, icon: 'learn' },
+          { label: 'Analysis', to: '/analysis', icon: 'analysis' },
+          { label: 'Classroom', disabled: true, icon: 'learn' },
+          { label: 'Endgames', disabled: true, icon: 'train' },
+          { label: 'Practice', disabled: true, icon: 'train' },
+          { label: 'Aimchess', disabled: true, icon: 'stats' },
+        ],
+      },
+      {
+        key: 'watch',
+        label: 'Watch',
+        icon: 'watch',
+        matchPaths: [],
+        items: [{ label: 'Live Games', disabled: true, icon: 'watch' }],
+      },
+      {
+        key: 'community',
+        label: 'Community',
+        icon: 'community',
+        matchPaths: ['/friends', '/clubs', '/leaderboard'],
+        items: [
+          { label: 'Friends', to: '/friends', icon: 'friends' },
+          { label: 'Clubs', to: '/clubs', icon: 'clubs' },
+          { label: 'Local Chess', disabled: true, icon: 'community' },
+          { label: 'Members', disabled: true, icon: 'users' },
+          { label: 'Coaches', disabled: true, icon: 'learn' },
+          { divider: true },
+          { label: 'Top Players', disabled: true, icon: 'leaderboard' },
+          { label: 'Chess Ratings', disabled: true, icon: 'stats' },
+          { label: 'Leaderboards', to: '/leaderboard', icon: 'leaderboard' },
+          { divider: true },
+          { label: 'Chess Today', disabled: true, icon: 'watch' },
+          { label: 'News', disabled: true, icon: 'archive' },
+          { label: 'Articles', disabled: true, icon: 'archive' },
+          { label: 'Blogs', disabled: true, icon: 'archive' },
+          { label: 'Forums', disabled: true, icon: 'community' },
+        ],
+      },
+      {
+        key: 'other',
+        label: 'Other',
+        icon: 'other',
+        matchPaths: ['/admin'],
+        items: [
+          { label: 'Archive', to: '/games/archive', icon: 'archive' },
+          ...(adminItems.length > 0 ? [{ divider: true }, ...adminItems] : []),
+        ],
+      },
+      {
+        key: 'trial',
+        label: 'Free Trial',
+        icon: 'trial',
+        disabled: true,
+        isTrial: true,
+      },
+    ],
+    [adminItems]
+  );
+
+  const openFlyout = (key) => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setActiveFlyout(key);
+  };
+
+  const scheduleCloseFlyout = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
+      setActiveFlyout(null);
+    }, 120);
+  };
+
+  const currentFlyoutCat = navCategories.find((c) => c.key === activeFlyout && c.items);
 
   return (
     <div className="app-shell">
       <aside
+        ref={sidebarRef}
         className={`sidebar ${sidebarOpen ? 'open' : ''} ${collapsed ? 'collapsed' : ''}`}
         aria-label="Main navigation"
+        onMouseLeave={scheduleCloseFlyout}
       >
         <div className="sidebar-header">
           <Link
             to="/home"
             className="brand"
-            onClick={() => setSidebarOpen(false)}
-            title="ChessDB"
+            onClick={() => {
+              setSidebarOpen(false);
+              setActiveFlyout(null);
+            }}
+            title="ChessDB Home"
           >
             <span className="brand-mark" aria-hidden="true">C</span>
             {!collapsed && <span>ChessDB</span>}
@@ -172,142 +358,250 @@ export function Layout() {
           </button>
         </div>
 
-        {!collapsed && (
-          <div className="sidebar-search" ref={searchWrapRef}>
-            <label htmlFor="sidebar-search-input" style={{ position: 'absolute', left: '-9999px' }}>
-              Search users and clubs
-            </label>
-            <input
-              id="sidebar-search-input"
-              name="sidebarSearch"
-              type="search"
-              placeholder="Search..."
-              value={searchQ}
-              onChange={(e) => setSearchQ(e.target.value)}
-            />
-            {searchResults && (searchResults.users.length > 0 || searchResults.clubs.length > 0) && (
-              <div className="search-dropdown card" role="listbox" aria-label="Search results">
-                {searchResults.users.length > 0 && (
-                  <div>
-                    <div className="search-group-label">Users</div>
-                    {searchResults.users.map((u) => (
-                      <Link
-                        key={`u-${u.id}`}
-                        to={`/member/${u.username}`}
-                        className="search-result-item"
-                        onClick={() => {
-                          setSearchQ('');
-                          setSearchResults(null);
-                          setSidebarOpen(false);
-                        }}
-                      >
-                        @{u.username}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-                {searchResults.clubs.length > 0 && (
-                  <div>
-                    <div className="search-group-label">Clubs</div>
-                    {searchResults.clubs.map((c) => (
-                      <Link
-                        key={`c-${c.id}`}
-                        to={`/club/${c.slug}`}
-                        className="search-result-item"
-                        onClick={() => {
-                          setSearchQ('');
-                          setSearchResults(null);
-                          setSidebarOpen(false);
-                        }}
-                      >
-                        {c.name}
-                      </Link>
-                    ))}
+        <nav className="nav-list">
+          {navCategories.map((cat) => {
+            const isActive = cat.matchPaths?.some((p) => location.pathname.startsWith(p));
+            const isExpanded = mobileExpanded === cat.key;
+
+            if (cat.disabled) {
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  disabled
+                  className={`nav-item nav-btn ${cat.isTrial ? 'nav-trial' : ''}`}
+                  title={`${cat.label} — Soon`}
+                >
+                  <NavIcon name={cat.icon} />
+                  {!collapsed && (
+                    <span className="nav-label">
+                      {cat.label} <small className="nav-soon">Soon</small>
+                    </span>
+                  )}
+                </button>
+              );
+            }
+
+            return (
+              <div
+                key={cat.key}
+                className="nav-cat-wrap"
+                onMouseEnter={() => openFlyout(cat.key)}
+                onFocus={() => openFlyout(cat.key)}
+              >
+                <button
+                  type="button"
+                  className={`nav-item nav-btn ${isActive ? 'active' : ''}`}
+                  aria-expanded={activeFlyout === cat.key || isExpanded}
+                  title={cat.label}
+                  onClick={() => {
+                    if (cat.to) {
+                      navigate(cat.to);
+                      setSidebarOpen(false);
+                      setActiveFlyout(null);
+                    } else {
+                      setActiveFlyout((prev) => (prev === cat.key ? null : cat.key));
+                    }
+                    setMobileExpanded((prev) => (prev === cat.key ? null : cat.key));
+                  }}
+                >
+                  <NavIcon name={cat.icon} />
+                  {!collapsed && <span className="nav-label">{cat.label}</span>}
+                </button>
+
+                {/* Mobile accordion */}
+                {isExpanded && cat.items && (
+                  <div className="mobile-accordion">
+                    {cat.items.map((item, idx) =>
+                      item.divider ? (
+                        <div key={`div-${idx}`} className="flyout-divider" />
+                      ) : item.disabled ? (
+                        <span key={item.label} className="flyout-item disabled">
+                          <NavIcon name={item.icon} size={18} />
+                          <span>{item.label}</span>
+                          <small className="nav-soon">Soon</small>
+                        </span>
+                      ) : (
+                        <Link
+                          key={item.label}
+                          to={item.to}
+                          className="flyout-item"
+                          onClick={() => {
+                            setSidebarOpen(false);
+                            setMobileExpanded(null);
+                          }}
+                        >
+                          <NavIcon name={item.icon} size={18} />
+                          <span>{item.label}</span>
+                        </Link>
+                      )
+                    )}
                   </div>
                 )}
               </div>
+            );
+          })}
+        </nav>
+
+        {/* Desktop Flyout */}
+        {currentFlyoutCat && (
+          <div
+            className="sidebar-flyout"
+            role="menu"
+            aria-label={currentFlyoutCat.label}
+            onMouseEnter={() => openFlyout(currentFlyoutCat.key)}
+            onMouseLeave={scheduleCloseFlyout}
+          >
+            {currentFlyoutCat.items.map((item, idx) =>
+              item.divider ? (
+                <div key={`div-${idx}`} className="flyout-divider" />
+              ) : item.disabled ? (
+                <button
+                  key={item.label}
+                  type="button"
+                  disabled
+                  className="flyout-item disabled"
+                  role="menuitem"
+                >
+                  <NavIcon name={item.icon} size={20} />
+                  <span>{item.label}</span>
+                  <small className="nav-soon">Soon</small>
+                </button>
+              ) : (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  role="menuitem"
+                  className={`flyout-item ${location.pathname === item.to ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveFlyout(null);
+                    setSidebarOpen(false);
+                  }}
+                >
+                  <NavIcon name={item.icon} size={20} />
+                  <span>{item.label}</span>
+                </Link>
+              )
             )}
           </div>
         )}
 
-        <nav className="nav-list nav-scroll">
-          {mainNav.map((item) => (
-            <NavLink
-              key={item.label}
-              to={item.to}
-              title={item.label}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-            >
-              <NavIcon name={item.icon} />
-              {!collapsed && <span className="nav-label">{item.label}</span>}
-            </NavLink>
-          ))}
-
-          {adminNav.length > 0 && (
-            <div className="nav-group">
-              {!collapsed && <div className="nav-group-title">Admin</div>}
-              {adminNav.map((item) => (
-                <NavLink
-                  key={item.label}
-                  to={item.to}
-                  title={item.label}
-                  onClick={() => setSidebarOpen(false)}
-                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                >
-                  <NavIcon name={item.icon} />
-                  {!collapsed && <span className="nav-label">{item.label}</span>}
-                </NavLink>
-              ))}
-            </div>
-          )}
-        </nav>
-
         <div className="sidebar-footer">
-          {user && (
-            <div className="sidebar-notif-row">
-              <NotificationBell />
+          {!collapsed && (
+            <div className="sidebar-search" ref={searchWrapRef} style={{ padding: '0 0 0.45rem' }}>
+              <label htmlFor="sidebar-search-input" style={{ position: 'absolute', left: '-9999px' }}>
+                Search users and clubs
+              </label>
+              <input
+                id="sidebar-search-input"
+                name="sidebarSearch"
+                type="search"
+                placeholder="Search..."
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+              />
+              {searchResults && (searchResults.users.length > 0 || searchResults.clubs.length > 0) && (
+                <div
+                  className="search-dropdown card"
+                  role="listbox"
+                  aria-label="Search results"
+                  style={{ bottom: '100%', top: 'auto', marginBottom: '0.35rem' }}
+                >
+                  {searchResults.users.length > 0 && (
+                    <div>
+                      <div className="search-group-label">Users</div>
+                      {searchResults.users.map((u) => (
+                        <Link
+                          key={`u-${u.id}`}
+                          to={`/member/${u.username}`}
+                          className="search-result-item"
+                          onClick={() => {
+                            setSearchQ('');
+                            setSearchResults(null);
+                            setSidebarOpen(false);
+                          }}
+                        >
+                          @{u.username}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                  {searchResults.clubs.length > 0 && (
+                    <div>
+                      <div className="search-group-label">Clubs</div>
+                      {searchResults.clubs.map((c) => (
+                        <Link
+                          key={`c-${c.id}`}
+                          to={`/club/${c.slug}`}
+                          className="search-result-item"
+                          onClick={() => {
+                            setSearchQ('');
+                            setSearchResults(null);
+                            setSidebarOpen(false);
+                          }}
+                        >
+                          {c.name}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
+
           <NavLink
             to={user ? `/member/${user.username}` : '/login'}
             title="Profile"
             onClick={() => setSidebarOpen(false)}
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
-            <NavIcon name="profile" />
+            <NavIcon name="profile" size={18} />
             {!collapsed && <span className="nav-label">{user ? user.username : 'Profile'}</span>}
           </NavLink>
-          <NavLink
-            to="/settings"
-            title="Settings"
-            onClick={() => setSidebarOpen(false)}
-            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-          >
-            <NavIcon name="settings" />
-            {!collapsed && <span className="nav-label">Settings</span>}
-          </NavLink>
-          {user ? (
-            <button
-              type="button"
-              className="nav-item nav-btn"
-              title="Log out"
-              onClick={handleLogout}
-            >
-              <NavIcon name="logout" />
-              {!collapsed && <span className="nav-label">Log out</span>}
-            </button>
-          ) : (
+
+          <div className="sidebar-footer-actions">
             <NavLink
-              to="/register"
-              title="Sign up"
+              to="/friends"
+              title="Friends"
               onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+              className={({ isActive }) => `nav-item nav-icon-only ${isActive ? 'active' : ''}`}
+              aria-label="Friends"
             >
-              <NavIcon name="profile" />
-              {!collapsed && <span className="nav-label">Sign up</span>}
+              <NavIcon name="friends" size={18} />
             </NavLink>
-          )}
+            {user && <NotificationBell />}
+            <NavLink
+              to="/settings"
+              title="Settings"
+              onClick={() => setSidebarOpen(false)}
+              className={({ isActive }) => `nav-item nav-icon-only ${isActive ? 'active' : ''}`}
+              aria-label="Settings"
+            >
+              <NavIcon name="settings" size={18} />
+            </NavLink>
+            {user ? (
+              <button
+                type="button"
+                className="nav-item nav-btn nav-icon-only"
+                title="Log out"
+                aria-label="Log out"
+                onClick={handleLogout}
+              >
+                <NavIcon name="logout" size={18} />
+              </button>
+            ) : (
+              <NavLink
+                to="/register"
+                title="Sign up"
+                onClick={() => setSidebarOpen(false)}
+                className={({ isActive }) => `nav-item nav-icon-only ${isActive ? 'active' : ''}`}
+                aria-label="Sign up"
+              >
+                <NavIcon name="profile" size={18} />
+              </NavLink>
+            )}
+          </div>
         </div>
       </aside>
 

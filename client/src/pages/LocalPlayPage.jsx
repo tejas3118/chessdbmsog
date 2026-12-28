@@ -22,9 +22,9 @@ export function LocalPlayPage() {
   const game = useChessGame();
   const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
 
-  const [selectedTc, setSelectedTc] = useState(LOCAL_TIME_CONTROLS[3]); // 5 min default
-  const [whiteTimeMs, setWhiteTimeMs] = useState(LOCAL_TIME_CONTROLS[3].baseMs);
-  const [blackTimeMs, setBlackTimeMs] = useState(LOCAL_TIME_CONTROLS[3].baseMs);
+  const [selectedTc, setSelectedTc] = useState(LOCAL_TIME_CONTROLS[4]); // 10 min default
+  const [whiteTimeMs, setWhiteTimeMs] = useState(LOCAL_TIME_CONTROLS[4].baseMs);
+  const [blackTimeMs, setBlackTimeMs] = useState(LOCAL_TIME_CONTROLS[4].baseMs);
   const [timeoutResult, setTimeoutResult] = useState(null);
   const [modalDismissed, setModalDismissed] = useState(false);
 
@@ -93,10 +93,12 @@ export function LocalPlayPage() {
     return true;
   };
 
-  const handleNewGame = (nextTc = selectedTc) => {
+  const handleNewGame = (nextTc) => {
+    const tc = nextTc && Number.isFinite(Number(nextTc.baseMs)) ? nextTc : selectedTc;
+    const base = Number(tc.baseMs) || LOCAL_TIME_CONTROLS[4].baseMs;
     game.reset();
-    setWhiteTimeMs(nextTc.baseMs);
-    setBlackTimeMs(nextTc.baseMs);
+    setWhiteTimeMs(base);
+    setBlackTimeMs(base);
     setTimeoutResult(null);
     setModalDismissed(false);
     setFenError('');

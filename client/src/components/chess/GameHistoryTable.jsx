@@ -50,13 +50,7 @@ function formatUtcToLocalDate(utcStr) {
 function PlayerRow({ color, name, rating, avatarUrl, countryCode }) {
   return (
     <div className="gh-player-row">
-      {avatarUrl ? (
-        <img src={avatarUrl} alt="" className="gh-avatar" />
-      ) : (
-        <span className="gh-avatar gh-avatar-placeholder" aria-hidden="true">
-          {(name || '?')[0].toUpperCase()}
-        </span>
-      )}
+      {avatarUrl && <img src={avatarUrl} alt="" className="gh-avatar" />}
       <span
         className={`gh-color-sq ${color === 'w' ? 'white' : 'black'}`}
         aria-hidden="true"
@@ -116,17 +110,12 @@ export function GameHistoryTable({ games }) {
             const whiteRating = g.white_username ? g.white_rating : g.bot_elo;
             const blackRating = g.black_username ? g.black_rating : g.bot_elo;
 
-            const topScore =
-              g.result === '1-0' ? '1' : g.result === '0-1' ? '0' : '½';
-            const botScore =
-              g.result === '1-0' ? '0' : g.result === '0-1' ? '1' : '½';
-
             const badge =
               g.user_result === 'win'
-                ? { char: '+', cls: 'win' }
+                ? { label: 'Win', cls: 'win' }
                 : g.user_result === 'loss'
-                ? { char: '-', cls: 'loss' }
-                : { char: '=', cls: 'draw' };
+                ? { label: 'Loss', cls: 'loss' }
+                : { label: 'Draw', cls: 'draw' };
 
             const userAcc =
               g.user_color === 'white' ? g.white_accuracy : g.black_accuracy;
@@ -165,12 +154,8 @@ export function GameHistoryTable({ games }) {
                 </td>
                 <td>
                   <div className="gh-result-cell">
-                    <div className="gh-scores">
-                      <span>{topScore}</span>
-                      <span>{botScore}</span>
-                    </div>
-                    <span className={`gh-res-badge ${badge.cls}`}>
-                      {badge.char}
+                    <span className={`gh-res-pill ${badge.cls}`}>
+                      {badge.label}
                     </span>
                   </div>
                 </td>

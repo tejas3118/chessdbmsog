@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import Avatar from '../components/Avatar.jsx';
+
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const BOARD_LIGHT = { backgroundColor: '#ebecd0' };
+const BOARD_DARK = { backgroundColor: '#779556' };
 import { Chessboard } from 'react-chessboard';
 import { apiFetch } from '../api/client.js';
 import { emitWithAck } from '../api/socket.js';
@@ -9,6 +14,9 @@ import { useGameSocket } from '../hooks/useGameSocket.js';
 export function PlayPage() {
   const { user, ratings } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [panelTab, setPanelTab] = useState('New Game');
+  const [showTournaments, setShowTournaments] = useState(searchParams.get('tournaments') === '1');
 
   const [timeControls, setTimeControls] = useState([]);
   const [openChallenges, setOpenChallenges] = useState([]);
@@ -283,128 +291,258 @@ export function PlayPage() {
         </div>
       )}
 
-      {searching ? (
-        <section className="card" style={{ textAlign: 'center', padding: '2rem' }}>
-          <h2 style={{ marginTop: 0 }}>Searching for opponent...</h2>
-          <p style={{ color: 'var(--text-secondary)' }}>
-            {searchLabel} · Elapsed: {Math.floor(elapsedSec / 60)}:
-            {String(elapsedSec % 60).padStart(2, '0')}
-          </p>
-          <button type="button" className="btn btn-danger" onClick={handleCancelSearch}>
-            Cancel Search
-          </button>
-        </section>
-      ) : (
-        <section className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Quick Play</h2>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={ratedQuick}
-                onChange={(e) => setRatedQuick(e.target.checked)}
-              />
-              Rated Game
-            </label>
+      <div className="play-shell">
+        <div className="play-landing-board-col">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="play-landing-player">
+              <Avatar name="Opponent" size={32} shape="square" />
+              <span className="play-landing-name">Opponent</span>
+            </div>
+            <span className="stat-value" style={{ fontSize: '1.1rem', background: 'var(--bg-surface)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
+              10:00
+            </span>
           </div>
 
-          {loading ? (
-            <p>Loading time controls...</p>
-          ) : (
-            <div className="board-layout" style={{ alignItems: 'center' }}>
-              <div style={{ width: 220, height: 220 }}>
-                <Chessboard
-                  id="lobby-board-preview"
-                  position="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-                  boardWidth={220}
-                  arePiecesDraggable={false}
-                  showBoardNotation={false}
-                />
+          <div className="play-landing-board">
+            <Chessboard
+              id="lobby-board-preview"
+              position={START_FEN}
+              arePiecesDraggable={false}
+              showBoardNotation={true}
+              customLightSquareStyle={BOARD_LIGHT}
+              customDarkSquareStyle={BOARD_DARK}
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="play-landing-player">
+              <Avatar url={user?.avatar_url} name={user?.username || 'Player'} size={32} shape="square" />
+              <span className="play-landing-name">{user?.username || 'Player'}</span>
+              {user?.country_code && (
+                <span className={`fi fi-${user.country_code.toLowerCase()}`} title={user.country_code.toUpperCase()} />
+              )}
+            </div>
+            <span className="stat-value" style={{ fontSize: '1.1rem', background: 'var(--bg-surface)', padding: '0.25rem 0.65rem', borderRadius: '6px', border: '1px solid var(--border)' }}>
+              10:00
+            </span>
+          </div>
+        </div>
+
+        <section className="card play-panel" aria-label="Play Online">
+          <div className="play-tabs" role="tablist">
+            {['New Game', 'Games', 'Players'].map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={panelTab === t}
+                className={`play-tab ${panelTab === t ? 'active' : ''}`}
+                onClick={() => setPanelTab(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {panelTab === 'New Game' && (
+            searching ? (
+              <div style={{ textAlign: 'center', padding: '1.5rem 0.5rem' }}>
+                <h2 style={{ marginTop: 0 }}>Searching for opponent...</h2>
+                <p style={{ color: 'var(--text-secondary)' }}>
+                  {searchLabel} · {Math.floor(elapsedSec / 60)}:{String(elapsedSec % 60).padStart(2, '0')}
+                </p>
+                <button type="button" className="btn btn-danger" onClick={handleCancelSearch}>
+                  Cancel Search
+                </button>
               </div>
-              <div className="grid" style={{ gap: '1rem' }}>
-                {['bullet', 'blitz', 'rapid'].map((cls) => (
-                  <div key={cls}>
-                    <div className="stat-label" style={{ marginBottom: '0.4rem' }}>
-                      {cls}
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                      {grouped[cls].map((tc) => (
-                        <button
-                          key={tc.id}
-                          type="button"
-                          className="btn btn-secondary"
-                          onClick={() => handleQuickPlay(tc)}
-                        >
-                          {tc.label}
+            ) : loading ? (
+              <p>Loading time controls...</p>
+            ) : (
+              <div style={{ display: 'grid', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label htmlFor="play-tc-select">Time Control</label>
+                  <select
+                    id="play-tc-select"
+                    value={selectedTcId}
+                    onChange={(e) => setSelectedTcId(e.target.value)}
+                  >
+                    {timeControls.map((tc) => (
+                      <option key={tc.id} value={String(tc.id)}>
+                        {tc.label} ({tc.time_class})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', fontSize: '0.9rem' }}>
+                  <input
+                    type="checkbox"
+                    checked={ratedQuick}
+                    onChange={(e) => setRatedQuick(e.target.checked)}
+                  />
+                  Rated Game
+                </label>
+
+                <button
+                  type="button"
+                  className="btn btn-primary hero-start-btn"
+                  onClick={() => {
+                    const tc = timeControls.find((t) => String(t.id) === String(selectedTcId)) || timeControls[0];
+                    if (tc) handleQuickPlay(tc);
+                  }}
+                >
+                  Start Game
+                </button>
+
+                <button type="button" className="btn btn-secondary hero-stack-btn" onClick={() => setShowCustom(true)}>
+                  Custom Challenge
+                </button>
+                <Link to="/friends" className="btn btn-secondary hero-stack-btn">
+                  Play a Friend
+                </Link>
+                <button type="button" className="btn btn-secondary hero-stack-btn" onClick={() => setShowTournaments(true)}>
+                  Tournaments
+                </button>
+                <Link to="/play/local" className="btn btn-secondary hero-stack-btn">
+                  Local 2P Board
+                </Link>
+              </div>
+            )
+          )}
+
+          {panelTab === 'Games' && (
+            <div style={{ display: 'grid', gap: '0.6rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: '0.95rem' }}>Open Challenges</strong>
+                <button type="button" className="btn btn-secondary" style={{ padding: '0.25rem 0.55rem', fontSize: '0.8rem' }} onClick={loadOpenChallenges}>
+                  Refresh
+                </button>
+              </div>
+              {openChallenges.length === 0 ? (
+                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                  No open challenges right now.
+                </p>
+              ) : (
+                openChallenges.map((ch) => {
+                  const isMine = ch.creator_id === user?.id;
+                  return (
+                    <div
+                      key={ch.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '0.55rem 0.7rem',
+                        background: 'var(--bg-surface-2)',
+                        borderRadius: 'var(--radius)',
+                        gap: '0.5rem',
+                        fontSize: '0.85rem',
+                      }}
+                    >
+                      <div>
+                        <strong>{ch.creator_username}</strong> ({ch.creator_rating}) · {ch.time_control_label}
+                      </div>
+                      {isMine ? (
+                        <button type="button" className="btn btn-secondary" style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }} onClick={() => handleCancelChallenge(ch.id)}>
+                          Cancel
                         </button>
-                      ))}
+                      ) : (
+                        <button type="button" className="btn btn-primary" style={{ padding: '0.25rem 0.5rem', fontSize: '0.78rem' }} onClick={() => handleAccept(ch.id)}>
+                          Accept
+                        </button>
+                      )}
                     </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {panelTab === 'Players' && (
+            <div style={{ display: 'grid', gap: '0.5rem' }}>
+              {friends.length === 0 ? (
+                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                  No friends yet. <Link to="/friends">Find friends</Link>
+                </p>
+              ) : (
+                friends.map((f) => (
+                  <div
+                    key={f.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '0.5rem 0.7rem',
+                      background: 'var(--bg-surface-2)',
+                      borderRadius: 'var(--radius)',
+                    }}
+                  >
+                    <Link to={`/member/${f.username}`}><strong>@{f.username}</strong></Link>
+                    <Link to="/friends" className="btn btn-primary" style={{ padding: '0.2rem 0.5rem', fontSize: '0.78rem' }}>
+                      Challenge
+                    </Link>
                   </div>
-                ))}
-              </div>
+                ))
+              )}
             </div>
           )}
         </section>
-      )}
+      </div>
 
-      <section className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Open Challenges</h2>
-          <button type="button" className="btn btn-secondary" onClick={loadOpenChallenges}>
-            Refresh
-          </button>
-        </div>
-
-        {openChallenges.length === 0 ? (
-          <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-            No open challenges right now. Create one or use Quick Play!
-          </p>
-        ) : (
-          <div className="grid" style={{ gap: '0.5rem' }}>
-            {openChallenges.map((ch) => {
-              const isMine = ch.creator_id === user?.id;
-              return (
-                <div
-                  key={ch.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '0.65rem 0.85rem',
-                    background: 'var(--bg-surface-2)',
-                    borderRadius: 'var(--radius)',
-                    gap: '0.75rem',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div>
-                    <strong>{ch.creator_username}</strong> ({ch.creator_rating}) ·{' '}
-                    <span>{ch.time_control_label}</span> ·{' '}
-                    <span>{ch.is_rated ? 'Rated' : `Casual (${ch.color_preference})`}</span>
-                  </div>
-                  {isMine ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => handleCancelChallenge(ch.id)}
-                    >
-                      Cancel
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => handleAccept(ch.id)}
-                    >
-                      Accept
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+      {showTournaments && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tournaments"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.7)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+            zIndex: 50,
+          }}
+        >
+          <div className="card" style={{ maxWidth: 820, width: '100%', maxHeight: '85vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h2 style={{ margin: 0 }}>Tournaments</h2>
+              <button type="button" className="btn btn-secondary" onClick={() => setShowTournaments(false)}>
+                Close
+              </button>
+            </div>
+            <div className="profile-tabs" style={{ marginTop: 0, marginBottom: '1rem' }}>
+              <button type="button" className="profile-tab active">Current</button>
+              <button type="button" disabled className="profile-tab" style={{ opacity: 0.5, cursor: 'not-allowed' }}>Schedule · Soon</button>
+              <button type="button" disabled className="profile-tab" style={{ opacity: 0.5, cursor: 'not-allowed' }}>Watch · Soon</button>
+              <button type="button" disabled className="profile-tab" style={{ opacity: 0.5, cursor: 'not-allowed' }}>Create · Soon</button>
+            </div>
+            <div className="gh-table-wrap">
+              <table className="gh-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Type</th>
+                    <th>Game Time</th>
+                    <th>Duration</th>
+                    <th>Status</th>
+                    <th>Players</th>
+                    <th>Join</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '1.5rem' }}>
+                      No tournaments yet
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        )}
-      </section>
+        </div>
+      )}
 
       {showCustom && (
         <div
