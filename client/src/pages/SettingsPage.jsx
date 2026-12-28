@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { playChessSound } from '../utils/chessSounds.js';
 
 export function SettingsPage() {
   const { user, preferences, refreshMe, logoutAll } = useAuth();
@@ -20,6 +21,10 @@ export function SettingsPage() {
   const [coordinates, setCoordinates] = useState('inside');
   const [showLegalMoves, setShowLegalMoves] = useState(true);
   const [highlightLastMove, setHighlightLastMove] = useState(true);
+  const [playSounds, setPlaySounds] = useState(true);
+  const [soundVolume, setSoundVolume] = useState(80);
+  const [allowPremoves, setAllowPremoves] = useState(false);
+  const [autoQueen, setAutoQueen] = useState(true);
 
   // Account forms
   const [currentPassword, setCurrentPassword] = useState('');
@@ -41,6 +46,10 @@ export function SettingsPage() {
       setCoordinates(preferences.coordinates || 'inside');
       setShowLegalMoves(Boolean(preferences.show_legal_moves));
       setHighlightLastMove(Boolean(preferences.highlight_last_move));
+      setPlaySounds(preferences.play_sounds !== undefined ? Boolean(preferences.play_sounds) : true);
+      setSoundVolume(preferences.sound_volume ?? 80);
+      setAllowPremoves(Boolean(preferences.allow_premoves));
+      setAutoQueen(preferences.auto_queen !== undefined ? Boolean(preferences.auto_queen) : true);
     }
   }, [user, preferences]);
 
@@ -79,10 +88,14 @@ export function SettingsPage() {
           coordinates,
           show_legal_moves: showLegalMoves,
           highlight_last_move: highlightLastMove,
+          play_sounds: playSounds,
+          sound_volume: Number(soundVolume),
+          allow_premoves: allowPremoves,
+          auto_queen: autoQueen,
         }),
       });
       await refreshMe();
-      showSuccess('Board preferences saved.');
+      showSuccess('Saved');
     } catch (err) {
       showError(err);
     }
@@ -272,6 +285,60 @@ export function SettingsPage() {
               <label htmlFor="pref-highlight" style={{ margin: 0 }}>
                 Highlight last move
               </label>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.6rem 0', borderTop: '1px solid var(--border)' }}>
+              <div>
+                <label htmlFor="pref-sound" style={{ fontWeight: 600, display: 'block' }}>Sound</label>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Play move, capture, and check sounds</span>
+              </div>
+              <input
+                id="pref-sound"
+                type="checkbox"
+                checked={playSounds}
+                onChange={(e) => setPlaySounds(e.target.checked)}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.6rem 0', borderTop: '1px solid var(--border)' }}>
+              <div>
+                <label htmlFor="pref-volume" style={{ fontWeight: 600, display: 'block' }}>Volume ({soundVolume}%)</label>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Adjust sound effect volume</span>
+              </div>
+              <input
+                id="pref-volume"
+                type="range"
+                min={0}
+                max={100}
+                value={soundVolume}
+                disabled={!playSounds}
+                onChange={(e) => setSoundVolume(Number(e.target.value))}
+                onMouseUp={() => playChessSound('move', playSounds, soundVolume)}
+                onTouchEnd={() => playChessSound('move', playSounds, soundVolume)}
+                onKeyUp={() => playChessSound('move', playSounds, soundVolume)}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.6rem 0', borderTop: '1px solid var(--border)' }}>
+              <div>
+                <label htmlFor="pref-premove" style={{ fontWeight: 600, display: 'block' }}>Premoves</label>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Queue one move during opponent&apos;s turn</span>
+              </div>
+              <input
+                id="pref-premove"
+                type="checkbox"
+                checked={allowPremoves}
+                onChange={(e) => setAllowPremoves(e.target.checked)}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.6rem 0', borderTop: '1px solid var(--border)' }}>
+              <div>
+                <label htmlFor="pref-autoqueen" style={{ fontWeight: 600, display: 'block' }}>Auto-Queen</label>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Promote pawns to Queen automatically</span>
+              </div>
+              <input
+                id="pref-autoqueen"
+                type="checkbox"
+                checked={autoQueen}
+                onChange={(e) => setAutoQueen(e.target.checked)}
+              />
             </div>
             <button type="submit" className="btn btn-primary">
               Save Board Preferences

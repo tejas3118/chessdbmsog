@@ -14,6 +14,25 @@ export function PlayPage() {
   const [openChallenges, setOpenChallenges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [activeGame, setActiveGame] = useState(null);
+
+  useEffect(() => {
+    if (!user) return;
+    apiFetch('/api/games/active')
+      .then((d) => setActiveGame(d.game || null))
+      .catch(() => {});
+  }, [user]);
+
+  const handleResignActive = async () => {
+    if (!activeGame) return;
+    try {
+      await apiFetch(`/api/games/${activeGame.id}/resign`, { method: 'POST' });
+      setActiveGame(null);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Failed to end active game.');
+    }
+  };
 
   // Quick play queue state
   const [searching, setSearching] = useState(false);
@@ -235,8 +254,32 @@ export function PlayPage() {
       </div>
 
       {error && (
-        <div className="alert alert-error" role="alert">
-          {error}
+        <div className="alert alert-error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <span>{error}</span>
+          {activeGame && (
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <Link to={activeGame.bot_id ? '/play/computer' : `/play/${activeGame.id}`} className="btn btn-primary">
+                Resume
+              </Link>
+              <button type="button" className="btn btn-secondary" onClick={handleResignActive}>
+                Resign / Abort
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!error && activeGame && (
+        <div className="alert alert-success" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <span>You have an active {activeGame.bot_id ? 'bot ' : ''}game in progress.</span>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <Link to={activeGame.bot_id ? '/play/computer' : `/play/${activeGame.id}`} className="btn btn-primary">
+              Resume
+            </Link>
+            <button type="button" className="btn btn-secondary" onClick={handleResignActive}>
+              Resign / Abort
+            </button>
+          </div>
         </div>
       )}
 

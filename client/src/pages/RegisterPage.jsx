@@ -23,6 +23,7 @@ export function RegisterPage() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [skillLevel, setSkillLevel] = useState('intermediate');
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState('');
@@ -109,15 +110,58 @@ export function RegisterPage() {
 
           <div className="form-group">
             <label htmlFor="reg-password">Password</label>
-            <input
-              id="reg-password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-describedby="reg-password-err"
-              required
-            />
+            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+              <input
+                id="reg-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-describedby="reg-password-err reg-password-hint"
+                required
+                style={{ flex: 1 }}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                style={{ padding: '0.45rem 0.65rem' }}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
+            {(() => {
+              const hasLen = password.length >= 8;
+              const hasLetter = /[A-Za-z]/.test(password);
+              const hasNum = /[0-9]/.test(password);
+              const hasExtra = password.length >= 12 && /[^A-Za-z0-9]/.test(password);
+              let label = 'Weak';
+              let color = '#ef4444';
+              let pct = 33;
+              if (hasLen && hasLetter && hasNum) {
+                if (hasExtra) {
+                  label = 'Strong';
+                  color = '#22c55e';
+                  pct = 100;
+                } else {
+                  label = 'Medium';
+                  color = '#eab308';
+                  pct = 66;
+                }
+              }
+              return password ? (
+                <div style={{ marginTop: '0.35rem' }}>
+                  <div style={{ height: 6, borderRadius: 3, background: 'var(--bg-surface-2)', overflow: 'hidden' }}>
+                    <div style={{ width: `${pct}%`, height: '100%', background: color, transition: 'width 0.2s' }} />
+                  </div>
+                  <span style={{ fontSize: '0.78rem', color }}>{label}</span>
+                </div>
+              ) : null;
+            })()}
+            <span id="reg-password-hint" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              At least 8 characters with at least one letter and one number.
+            </span>
             {fieldErrors.password && (
               <span id="reg-password-err" className="field-error">
                 {fieldErrors.password}

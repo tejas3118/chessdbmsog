@@ -190,7 +190,12 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
     };
   }
 
+  function cleanupStaleGames(userId = null, opts = {}) {
+    return gameRepo.cleanupStaleGames(userId, opts);
+  }
+
   function assertNotInActiveGame(userId) {
+    cleanupStaleGames(userId, { closeBotGames: true });
     if (gameRepo.findActiveGameForUser(userId)) {
       throw new AppError(
         409,
@@ -620,6 +625,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
   }
 
   function bootRecovery() {
+    cleanupStaleGames(null, { closeBotGames: false });
     const aborted = gameRepo.abortStaleBootGames();
     const rows = gameRepo.findBootActiveGames();
     for (const row of rows) {
@@ -687,6 +693,18 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
 
   return {
     setIo,
+    cleanupStaleGames,
+    resignOrAbortActiveGame(gameId, userId) {
+      const res = gameRepo.resignOrAbortActiveGame(gameId, userId);
+      if (res.error === 'NOT_FOUND') throw new AppError(404, 'GAME_NOT_FOUND', 'Game not found.');
+      if (res.error === 'FORBIDDEN') throw new AppError(403, 'FORBIDDEN', 'Not a participant in this game.');
+      activeGames.delete(Number(gameId));
+      return res;
+    },
+    getActiveGameForUser(userId) {
+      cleanupStaleGames(userId, { closeBotGames: false });
+      return gameRepo.findActiveGameForUser(userId) || null;
+    },
     startNewGame,
     resolveTimeControl,
     assertNotInActiveGame,

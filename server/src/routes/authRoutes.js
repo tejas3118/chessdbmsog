@@ -24,16 +24,20 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   usernameOrEmail: z.string().trim().min(1),
   password: z.string().min(1),
+  rememberMe: z.boolean().optional(),
 });
 
-function setSessionCookie(res, token) {
-  res.cookie('sid', token, {
+function setSessionCookie(res, token, rememberMe = true) {
+  const options = {
     httpOnly: true,
     sameSite: 'lax',
     secure: env.NODE_ENV === 'production',
-    maxAge: env.SESSION_TTL_DAYS * 24 * 60 * 60 * 1000,
     path: '/',
-  });
+  };
+  if (rememberMe) {
+    options.maxAge = 30 * 24 * 60 * 60 * 1000;
+  }
+  res.cookie('sid', token, options);
 }
 
 function clearSessionCookie(res) {
@@ -77,7 +81,7 @@ export function createAuthRoutes({ authService, authMiddleware, authLimiter }) {
           ...req.validatedBody,
           deviceInfo: req.get('user-agent') || null,
         });
-        setSessionCookie(res, token);
+        setSessionCookie(res, token, req.validatedBody.rememberMe ?? true);
         res.json({ user });
       } catch (err) {
         next(err);

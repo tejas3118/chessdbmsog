@@ -30,18 +30,20 @@ function playTone(freq, durationMs, type = 'sine', gainVal = 0.08) {
   osc.stop(now + durationMs / 1000);
 }
 
-export function playChessSound(kind, enabled = true) {
+export function playChessSound(kind, enabled = true, volume = 80) {
   if (!enabled) return;
+  const vol = Math.max(0, Math.min(100, Number(volume) ?? 80)) / 100;
+  if (vol === 0) return;
   switch (kind) {
     case 'capture':
-      playTone(220, 90, 'triangle', 0.12);
+      playTone(220, 90, 'triangle', 0.12 * vol);
       break;
     case 'check':
-      playTone(540, 140, 'sawtooth', 0.08);
+      playTone(540, 140, 'sawtooth', 0.08 * vol);
       break;
     case 'end':
-      playTone(440, 120, 'sine', 0.1);
-      setTimeout(() => playTone(330, 180, 'sine', 0.1), 110);
+      playTone(440, 120, 'sine', 0.1 * vol);
+      setTimeout(() => playTone(330, 180, 'sine', 0.1 * vol), 110);
       break;
     case 'move':
     default:

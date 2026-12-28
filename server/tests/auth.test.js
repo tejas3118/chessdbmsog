@@ -396,4 +396,73 @@ describe('Auth & Users API', () => {
     });
     expect(loginAfterClose.status).toBe(403);
   });
+
+  it('saves sound_volume, allow_premoves, and auto_queen preferences and persists across logout/login', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'prefuser',
+      email: 'prefuser@example.com',
+      password: 'Password1',
+    });
+    expect(reg.status).toBe(201);
+    const sid = extractSid(reg);
+
+    const patch = await request(app)
+      .patch('/api/users/me/preferences')
+      .set('Cookie', [`sid=${sid}`])
+      .send({
+        play_sounds: false,
+        sound_volume: 35,
+        allow_premoves: true,
+        auto_queen: false,
+      });
+    expect(patch.status).toBe(200);
+    expect(patch.body.preferences.play_sounds).toBe(0);
+    expect(patch.body.preferences.sound_volume).toBe(35);
+    expect(patch.body.preferences.allow_premoves).toBe(1);
+    expect(patch.body.preferences.auto_queen).toBe(0);
+
+    await request(app).post('/api/auth/logout').set('Cookie', [`sid=${sid}`]);
+
+    const login = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'prefuser',
+      password: 'Password1',
+    });
+    expect(login.status).toBe(200);
+    const sid2 = extractSid(login);
+    const me = await request(app).get('/api/users/me').set('Cookie', [`sid=${sid2}`]);
+    expect(me.status).toBe(200);
+    expect(me.body.preferences.sound_volume).toBe(35);
+    expect(me.body.preferences.allow_premoves).toBe(1);
+    expect(me.body.preferences.auto_queen).toBe(0);
+  });
+
+  it('sets 30-day Max-Age when rememberMe is true and session cookie when false', async () => {
+    await request(app).post('/api/auth/register').send({
+      username: 'remuser',
+      email: 'remuser@example.com',
+      password: 'Password1',
+    });
+
+    const resTrue = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'remuser',
+      password: 'Password1',
+      rememberMe: true,
+    });
+    expect(resTrue.status).toBe(200);
+    const cookieTrue = resTrue.headers['set-cookie']?.join(';') || '';
+    expect(cookieTrue).toMatch(/Max-Age=2592000/i);
+    expect(cookieTrue).toMatch(/HttpOnly/i);
+    expect(cookieTrue).toMatch(/SameSite=Lax/i);
+
+    const resFalse = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'remuser',
+      password: 'Password1',
+      rememberMe: false,
+    });
+    expect(resFalse.status).toBe(200);
+    const cookieFalse = resFalse.headers['set-cookie']?.join(';') || '';
+    expect(cookieFalse).not.toMatch(/Max-Age=/i);
+    expect(cookieFalse).toMatch(/HttpOnly/i);
+    expect(cookieFalse).toMatch(/SameSite=Lax/i);
+  });
 });

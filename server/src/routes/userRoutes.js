@@ -20,6 +20,9 @@ const updatePreferencesSchema = z.object({
   highlight_last_move: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
   play_sounds: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
   white_always_on_bottom: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
+  sound_volume: z.number().int().min(0).max(100).optional(),
+  allow_premoves: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
+  auto_queen: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
 });
 
 const changePasswordSchema = z.object({

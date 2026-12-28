@@ -102,7 +102,8 @@ export function createUserRepository(db) {
         .prepare(
           `SELECT board_theme, piece_set, coordinates, piece_notation,
                   animation_speed, sound_theme, show_legal_moves,
-                  highlight_last_move, play_sounds, white_always_on_bottom
+                  highlight_last_move, play_sounds, white_always_on_bottom,
+                  sound_volume, allow_premoves, auto_queen
            FROM user_preferences
            WHERE user_id = ?`
         )
@@ -147,6 +148,9 @@ export function createUserRepository(db) {
         'highlight_last_move',
         'play_sounds',
         'white_always_on_bottom',
+        'sound_volume',
+        'allow_premoves',
+        'auto_queen',
       ];
       const sets = [];
       const values = [];

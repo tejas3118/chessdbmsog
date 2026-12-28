@@ -21,6 +21,15 @@ const botReplySchema = z.object({
 export function createGameRoutes({ gameService, botService, authMiddleware }) {
   const router = Router();
 
+  router.get('/active', authMiddleware.requireAuth, (req, res, next) => {
+    try {
+      const game = gameService.getActiveGameForUser(req.user.id);
+      res.json({ game });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.post(
     '/bot',
     authMiddleware.requireAuth,

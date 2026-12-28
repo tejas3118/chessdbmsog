@@ -24,6 +24,10 @@ export function GameBoard({
   bestMove = null,
   reviewBadge = null,
   readOnly = false,
+  canPremove = false,
+  premove = null,
+  onPremove = null,
+  onCancelPremove = null,
   preferences = null,
   getLegalTargets,
   isPromotionMove,
@@ -77,6 +81,16 @@ export function GameBoard({
         backgroundColor: 'rgba(255, 200, 50, 0.3)',
       };
     }
+    if (premove?.from && premove?.to) {
+      styles[premove.from] = {
+        ...(styles[premove.from] || {}),
+        backgroundColor: 'rgba(220, 60, 60, 0.45)',
+      };
+      styles[premove.to] = {
+        ...(styles[premove.to] || {}),
+        backgroundColor: 'rgba(220, 60, 60, 0.55)',
+      };
+    }
     if (selectedSquare) {
       styles[selectedSquare] = {
         ...(styles[selectedSquare] || {}),
@@ -94,11 +108,21 @@ export function GameBoard({
       }
     }
     return styles;
-  }, [highlightLast, lastMove, checkSquare, hintSquare, selectedSquare, showLegal, legalTargets]);
+  }, [highlightLast, lastMove, checkSquare, hintSquare, premove, selectedSquare, showLegal, legalTargets]);
 
   const attemptMove = (from, to) => {
+    if (canPremove && onPremove) {
+      onPremove(from, to);
+      setSelectedSquare(null);
+      return true;
+    }
     if (readOnly || !onMove) return false;
     if (isPromotionMove && isPromotionMove(from, to)) {
+      if (preferences?.auto_queen) {
+        const ok = onMove(from, to, 'q');
+        setSelectedSquare(null);
+        return ok;
+      }
       setPendingPromo({ from, to });
       setSelectedSquare(null);
       return false;
@@ -109,12 +133,24 @@ export function GameBoard({
   };
 
   const handlePieceDrop = (sourceSquare, targetSquare) => {
-    if (readOnly || sourceSquare === targetSquare) return false;
+    if ((readOnly && !canPremove) || sourceSquare === targetSquare) return false;
     return attemptMove(sourceSquare, targetSquare);
   };
 
   const handleSquareClick = (square) => {
-    if (readOnly) return;
+    if (readOnly && !canPremove) return;
+    if (canPremove) {
+      if (selectedSquare) {
+        if (selectedSquare === square) {
+          setSelectedSquare(null);
+          return;
+        }
+        attemptMove(selectedSquare, square);
+        return;
+      }
+      setSelectedSquare(square);
+      return;
+    }
     if (selectedSquare) {
       if (selectedSquare === square) {
         setSelectedSquare(null);
@@ -147,7 +183,7 @@ export function GameBoard({
         position={fen}
         boardOrientation={orientation}
         boardWidth={measuredWidth}
-        arePiecesDraggable={!readOnly}
+        arePiecesDraggable={!readOnly || canPremove}
         showBoardNotation={showCoords}
         customLightSquareStyle={{ backgroundColor: theme.light }}
         customDarkSquareStyle={{ backgroundColor: theme.dark }}
@@ -155,6 +191,10 @@ export function GameBoard({
         customArrows={bestMove && /^[a-h][1-8][a-h][1-8]/.test(bestMove) ? [[bestMove.slice(0, 2), bestMove.slice(2, 4), 'rgba(40, 190, 100, 0.85)']] : []}
         onPieceDrop={handlePieceDrop}
         onSquareClick={handleSquareClick}
+        onSquareRightClick={() => {
+          if (onCancelPremove) onCancelPremove();
+          setSelectedSquare(null);
+        }}
         animationDuration={180}
       />
       {reviewBadge && /^[a-h][1-8]$/.test(reviewBadge.square) && (

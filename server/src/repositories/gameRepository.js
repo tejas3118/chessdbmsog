@@ -3,11 +3,97 @@ export function createGameRepository(db) {
     findActiveGameForUser(userId) {
       return db
         .prepare(
-          `SELECT id FROM games
+          `SELECT id, bot_id FROM games
            WHERE status = 'active' AND (white_user_id = ? OR black_user_id = ?)
            LIMIT 1`
         )
         .get(userId, userId);
+    },
+
+    cleanupStaleGames(userId = null, { closeBotGames = false } = {}) {
+      const run = db.transaction(() => {
+        const whereUser = userId
+          ? 'AND (g.white_user_id = ? OR g.black_user_id = ?)'
+          : '';
+        const params = userId ? [userId, userId] : [];
+        const rows = db
+          .prepare(
+            `SELECT g.id, g.status, g.bot_id, g.white_user_id, g.black_user_id,
+                    g.white_time_ms, g.black_time_ms, g.last_move_at, g.started_at,
+                    (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count
+             FROM games g
+             WHERE g.status IN ('waiting', 'active') ${whereUser}`
+          )
+          .all(...params);
+
+        let closed = 0;
+        const now = Date.now();
+        for (const g of rows) {
+          if (g.move_count === 0) {
+            const refTime = new Date(g.started_at).getTime();
+            if (Number.isFinite(refTime) && now - refTime > 60 * 1000) {
+              db.prepare(
+                `UPDATE games SET status = 'aborted', result = NULL, termination = 'aborted', ended_at = CURRENT_TIMESTAMP WHERE id = ?`
+              ).run(g.id);
+              closed++;
+            }
+            continue;
+          }
+          if (g.bot_id !== null) {
+            const refTime = new Date(g.last_move_at || g.started_at).getTime();
+            const isStaleBot = closeBotGames || (Number.isFinite(refTime) && now - refTime > 30 * 60 * 1000);
+            if (isStaleBot) {
+              const result = g.white_user_id ? '0-1' : '1-0';
+              db.prepare(
+                `UPDATE games SET status = 'finished', result = ?, termination = 'abandonment', ended_at = CURRENT_TIMESTAMP WHERE id = ?`
+              ).run(result, g.id);
+              closed++;
+            }
+            continue;
+          }
+          const refTime = new Date(g.last_move_at || g.started_at).getTime();
+          const isWhiteTurn = g.move_count % 2 === 0;
+          const activeMs = isWhiteTurn ? g.white_time_ms : g.black_time_ms;
+          if (Number.isFinite(refTime) && activeMs != null && now - refTime > activeMs) {
+            const result = isWhiteTurn ? '0-1' : '1-0';
+            db.prepare(
+              `UPDATE games SET status = 'finished', result = ?, termination = 'timeout', ended_at = CURRENT_TIMESTAMP WHERE id = ?`
+            ).run(result, g.id);
+            closed++;
+          }
+        }
+        return closed;
+      });
+      return run();
+    },
+
+    resignOrAbortActiveGame(gameId, userId) {
+      const g = db
+        .prepare(
+          `SELECT g.id, g.status, g.bot_id, g.white_user_id, g.black_user_id,
+                  (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count
+           FROM games g WHERE g.id = ?`
+        )
+        .get(Number(gameId));
+      if (!g) return { error: 'NOT_FOUND' };
+      if (g.white_user_id !== userId && g.black_user_id !== userId) {
+        return { error: 'FORBIDDEN' };
+      }
+      if (g.status !== 'active' && g.status !== 'waiting') {
+        return { ok: true, status: g.status };
+      }
+      if (g.move_count < 2) {
+        db.prepare(
+          `UPDATE games SET status = 'aborted', result = NULL, termination = 'aborted', ended_at = CURRENT_TIMESTAMP WHERE id = ?`
+        ).run(g.id);
+        return { ok: true, status: 'aborted' };
+      }
+      const isWhite = g.white_user_id === userId;
+      const result = isWhite ? '0-1' : '1-0';
+      db.prepare(
+        `UPDATE games SET status = 'finished', result = ?, termination = 'resignation', ended_at = CURRENT_TIMESTAMP WHERE id = ?`
+      ).run(result, g.id);
+      return { ok: true, status: 'finished', result };
     },
 
     createGame({

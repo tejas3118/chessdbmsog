@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { createStockfishEngine } from '../engine/stockfish.js';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
 import { playChessSound } from '../utils/chessSounds.js';
+import { validatePremove } from '../utils/gameplayPrefs.js';
 
 function BotAvatar({ name, elo }) {
   const hue = (elo * 37) % 360;
@@ -51,6 +52,7 @@ export function PlayComputerPage() {
   const { user, preferences } = useAuth();
   const navigate = useNavigate();
   const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
+  const soundVolume = preferences?.sound_volume ?? 80;
   const engineRef = useRef(null);
 
   // Lobby state
@@ -69,6 +71,7 @@ export function PlayComputerPage() {
   const [viewPly, setViewPly] = useState(0);
   const [orientation, setOrientation] = useState('white');
   const [hintSquare, setHintSquare] = useState(null);
+  const [premove, setPremove] = useState(null);
   const [botThinking, setBotThinking] = useState(false);
   const [botReaction, setBotReaction] = useState('');
   const [gameOver, setGameOver] = useState(null);
@@ -189,16 +192,16 @@ export function PlayComputerPage() {
           setGameOver({ result: res.gameOver.result, reason: res.gameOver.termination });
           setBotReaction('Good game!');
           setModalDismissed(false);
-          playChessSound('end', soundEnabled);
+          playChessSound('end', soundEnabled, soundVolume);
         } else if (res.move.san?.includes('+')) {
           setBotReaction('Check!');
-          playChessSound('check', soundEnabled);
+          playChessSound('check', soundEnabled, soundVolume);
         } else if (res.move.san?.includes('x')) {
           setBotReaction('Nice trade.');
-          playChessSound('capture', soundEnabled);
+          playChessSound('capture', soundEnabled, soundVolume);
         } else {
           setBotReaction('Your move.');
-          playChessSound('move', soundEnabled);
+          playChessSound('move', soundEnabled, soundVolume);
         }
       } catch (err) {
         setError(err.message || 'Bot move failed.');
@@ -264,13 +267,13 @@ export function PlayComputerPage() {
         if (res.gameOver) {
           setGameOver({ result: res.gameOver.result, reason: res.gameOver.termination });
           setModalDismissed(false);
-          playChessSound('end', soundEnabled);
+          playChessSound('end', soundEnabled, soundVolume);
           return;
         }
 
-        if (res.move.san?.includes('+')) playChessSound('check', soundEnabled);
-        else if (res.move.san?.includes('x')) playChessSound('capture', soundEnabled);
-        else playChessSound('move', soundEnabled);
+        if (res.move.san?.includes('+')) playChessSound('check', soundEnabled, soundVolume);
+        else if (res.move.san?.includes('x')) playChessSound('capture', soundEnabled, soundVolume);
+        else playChessSound('move', soundEnabled, soundVolume);
 
         requestBotReply(activeGame, activeBot, res.fen);
       })
@@ -346,6 +349,15 @@ export function PlayComputerPage() {
     },
     [derived.chess]
   );
+
+  useEffect(() => {
+    if (!activeGame || gameOver || botThinking || !derived.isLiveView || derived.turn !== activeGame.human_color || !premove) return;
+    const valid = validatePremove(derived.fen, premove);
+    setPremove(null);
+    if (valid) {
+      handleHumanMove(valid.from, valid.to, valid.promotion);
+    }
+  }, [activeGame, gameOver, botThinking, derived.isLiveView, derived.turn, derived.fen, premove, handleHumanMove]);
 
   if (!activeGame) {
     return (
@@ -530,6 +542,10 @@ export function PlayComputerPage() {
             checkSquare={derived.checkSquare}
             hintSquare={hintSquare}
             readOnly={!canPlay}
+            canPremove={Boolean(preferences?.allow_premoves) && !gameOver && !botThinking && derived.turn !== activeGame.human_color && viewPly === moves.length}
+            premove={premove}
+            onPremove={(from, to) => setPremove({ from, to })}
+            onCancelPremove={() => setPremove(null)}
             preferences={preferences}
             getLegalTargets={getLegalTargets}
             isPromotionMove={isPromotionMove}
