@@ -15,7 +15,8 @@
   --danger-bg: rgba(224, 90, 71, 0.14);
   --success-bg: rgba(129, 182, 76, 0.16);
   --radius: 8px;
-  --sidebar-width: 230px;
+  --sidebar-width: 160px;
+  --sidebar-collapsed: 60px;
 }
 
 *,
@@ -55,20 +56,36 @@ a:hover {
 
 .sidebar {
   width: var(--sidebar-width);
+  height: 100vh;
+  position: sticky;
+  top: 0;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  padding: 1rem 0.75rem;
+  padding: 0.65rem 0.5rem;
   flex-shrink: 0;
+  transition: width 0.15s ease;
+}
+
+.sidebar.collapsed {
+  width: var(--sidebar-collapsed);
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.75rem 1.25rem;
-  font-size: 1.25rem;
+  gap: 0.45rem;
+  padding: 0.25rem;
+  font-size: 1.05rem;
   font-weight: 800;
   color: var(--text-primary);
   letter-spacing: -0.02em;
@@ -78,32 +95,137 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border-radius: 6px;
   background: var(--accent);
   color: var(--accent-text);
-  font-size: 1.1rem;
+  font-size: 0.95rem;
   font-weight: 900;
+  flex-shrink: 0;
+}
+
+.collapse-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  border-radius: 4px;
+  padding: 0.15rem 0.4rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.sidebar-search {
+  position: relative;
+  margin-bottom: 0.5rem;
+}
+
+.sidebar-search input {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.82rem;
+}
+
+.search-dropdown {
+  position: absolute;
+  left: 0;
+  top: 105%;
+  width: 210px;
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 70;
+  padding: 0.5rem;
+}
+
+.search-group-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 0.25rem 0;
+}
+
+.search-result-item {
+  display: block;
+  padding: 0.3rem 0.45rem;
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+}
+
+.search-result-item:hover {
+  background: var(--bg-surface-2);
+  text-decoration: none;
 }
 
 .nav-list {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.2rem;
   flex: 1;
+  min-height: 0;
+}
+
+.nav-scroll {
+  overflow-y: auto;
+}
+
+.nav-group {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.nav-group-title {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  padding: 0 0.5rem 0.2rem;
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0.6rem 0.75rem;
+  gap: 0.55rem;
+  padding: 0.45rem 0.55rem;
   border-radius: var(--radius);
   color: var(--text-secondary);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 0.86rem;
   transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.nav-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+}
+
+.sidebar.collapsed .nav-item {
+  justify-content: center;
+  padding: 0.5rem;
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+  margin-top: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.sidebar-notif-row {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0.15rem 0.25rem;
 }
 
 .nav-item:hover:not(.disabled) {
@@ -141,13 +263,13 @@ a:hover {
 }
 
 .topbar {
-  height: 56px;
+  display: none;
+  height: 52px;
   background: var(--bg-sidebar);
   border-bottom: 1px solid var(--border);
-  display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 1.25rem;
+  padding: 0 1rem;
   gap: 1rem;
 }
 
@@ -388,6 +510,10 @@ textarea:-webkit-autofill {
 }
 
 @media (max-width: 768px) {
+  .topbar.mobile-only {
+    display: flex;
+  }
+
   .menu-toggle {
     display: inline-flex;
   }

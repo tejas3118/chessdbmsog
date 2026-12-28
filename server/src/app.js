@@ -147,6 +147,20 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     res.json({ ok: true, status: 'healthy' });
   });
 
+  app.get('/api/search', (req, res, next) => {
+    try {
+      const q = String(req.query.q || '').trim();
+      if (!q) {
+        return res.json({ users: [], clubs: [] });
+      }
+      const users = userRepo.searchByUsernamePrefix(q, 10);
+      const clubs = clubRepo.list({ q, sort: 'members', limit: 10 }).items;
+      res.json({ users, clubs });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.get(
     '/api/mod/health',
     authMiddleware.requireRole('moderator'),
