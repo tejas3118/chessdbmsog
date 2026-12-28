@@ -43,6 +43,8 @@ erDiagram
   users ||--o{ club_members : "joins"
   clubs ||--o{ club_posts : "contains"
   users ||--o{ club_posts : "authors"
+  clubs ||--o{ club_messages : "hosts_chat"
+  users ||--o{ club_messages : "sends_chat"
 
   users ||--o{ tournaments : "creates"
   tournaments ||--o{ tournament_players : "enrolls"

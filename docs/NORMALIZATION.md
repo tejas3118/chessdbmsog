@@ -3,7 +3,7 @@ Includes step-by-step normalization walkthroughs and documents deliberate denorm
 
 ## Normal Form Analysis of 6 Core Tables
 
-1. **`users`** (`id, username, email, password_hash, display_name, ...`)
+1. **`users`** (`id, username, email, password_hash, display_name, ..., avatar_url`)
    - *FDs*: `id -> all`; `username -> all`; `email -> all`
    - *Candidate Keys*: `{id}`, `{username}`, `{email}`
    - *1NF*: All columns hold atomic values (no repeating groups).

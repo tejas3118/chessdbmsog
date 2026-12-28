@@ -38,3 +38,7 @@ ORDER BY id ASC;
 
 ## 3. Leaderboard (`GET /api/leaderboard`)
 - Built on `v_leaderboard`, which already uses `SEARCH r USING INDEX idx_ratings_cat_rating (category=?)` and `SEARCH u USING INTEGER PRIMARY KEY (rowid=?)`. No new index needed.
+
+## 4. User & Club Feature Additions (`005_user_club_features.sql`)
+- Added `users.avatar_url`, `user_preferences.sound_volume` (`0..100`), `user_preferences.allow_premoves` (`0/1`), `user_preferences.auto_queen` (`0/1`), and `clubs.emblem_url`.
+- Added `club_messages(id, club_id, sender_id, body, created_at)` in 3NF with `CHECK (length(trim(body)) BETWEEN 1 AND 500)` and `idx_club_messages_club(club_id, id DESC)` for keyset/latest club chat pagination.

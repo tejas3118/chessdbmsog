@@ -17,6 +17,7 @@
   --radius: 8px;
   --sidebar-width: 160px;
   --sidebar-collapsed: 60px;
+  --board-size: min(680px, calc(100vh - 240px), calc(100vw - 480px));
 }
 
 *,
@@ -56,7 +57,7 @@ a:hover {
 
 .sidebar {
   width: var(--sidebar-width);
-  height: 100vh;
+  height: 100dvh;
   position: sticky;
   top: 0;
   background: var(--bg-sidebar);
@@ -65,6 +66,7 @@ a:hover {
   flex-direction: column;
   padding: 0.65rem 0.5rem;
   flex-shrink: 0;
+  overflow: hidden;
   transition: width 0.15s ease;
 }
 
@@ -78,6 +80,7 @@ a:hover {
   justify-content: space-between;
   gap: 0.25rem;
   margin-bottom: 0.5rem;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -161,7 +164,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
 }
 
@@ -220,6 +223,7 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
+  flex-shrink: 0;
 }
 
 .sidebar-notif-row {
@@ -479,24 +483,29 @@ textarea:-webkit-autofill {
 
 .board-layout {
   display: grid;
-  grid-template-columns: auto minmax(260px, 1fr);
+  grid-template-columns: var(--board-size) minmax(260px, 1fr);
   gap: 1rem;
   align-items: start;
 }
 
 .board-stage {
-  width: min(520px, calc(100vh - 230px), 100%);
-  max-width: 100%;
+  width: 100%;
+  max-width: var(--board-size);
   aspect-ratio: 1 / 1;
 }
 
 .eval-bar-col {
-  height: min(520px, calc(100vh - 230px));
+  height: var(--board-size);
 }
 
 @media (max-width: 900px) {
   .board-layout {
     grid-template-columns: 1fr;
+  }
+
+  .board-stage {
+    max-width: min(680px, calc(100vw - 2rem));
+    margin: 0 auto;
   }
 }
 
