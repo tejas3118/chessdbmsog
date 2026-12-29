@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 
-const BOARD_THEMES = {
-  green: { light: '#eeeed2', dark: '#769656' },
-  wood: { light: '#ecd4b4', dark: '#b58863' },
-  blue: { light: '#dee3e6', dark: '#8ca2ad' },
+export const BOARD_THEMES = {
+  green: { light: '#eeeed2', dark: '#769656', label: 'Green' },
+  wood: { light: '#ecd4b4', dark: '#b58863', label: 'Wood' },
+  tan: { light: '#edd6b0', dark: '#b88762', label: 'Tan' },
+  ice_blue: { light: '#e8edf2', dark: '#7b9bb8', label: 'Ice Blue' },
+  dark: { light: '#706e6a', dark: '#4b4946', label: 'Dark' },
+  blue: { light: '#dee3e6', dark: '#8ca2ad', label: 'Blue' },
+  pink: { light: '#f5dbe0', dark: '#c97b8b', label: 'Pink' },
+  purple: { light: '#e8e0f5', dark: '#8b72be', label: 'Purple' },
 };
 
 const PROMO_PIECES = [

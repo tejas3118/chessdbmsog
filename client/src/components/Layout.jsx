@@ -96,6 +96,7 @@ export function Layout() {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [gearMenuOpen, setGearMenuOpen] = useState(false);
   const [activeFlyout, setActiveFlyout] = useState(null);
   const [mobileExpanded, setMobileExpanded] = useState(null);
   const [incomingChallenge, setIncomingChallenge] = useState(null);
@@ -571,36 +572,123 @@ export function Layout() {
               <NavIcon name="friends" size={18} />
             </NavLink>
             {user && <NotificationBell />}
-            <NavLink
-              to="/settings"
-              title="Settings"
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) => `nav-item nav-icon-only ${isActive ? 'active' : ''}`}
-              aria-label="Settings"
-            >
-              <NavIcon name="settings" size={18} />
-            </NavLink>
-            {user ? (
+            <div style={{ position: 'relative' }}>
               <button
                 type="button"
                 className="nav-item nav-btn nav-icon-only"
-                title="Log out"
-                aria-label="Log out"
-                onClick={handleLogout}
+                title="Settings & Menu"
+                aria-label="Settings & Menu"
+                aria-expanded={gearMenuOpen}
+                onClick={() => setGearMenuOpen((v) => !v)}
               >
-                <NavIcon name="logout" size={18} />
+                <NavIcon name="settings" size={18} />
               </button>
-            ) : (
-              <NavLink
-                to="/register"
-                title="Sign up"
-                onClick={() => setSidebarOpen(false)}
-                className={({ isActive }) => `nav-item nav-icon-only ${isActive ? 'active' : ''}`}
-                aria-label="Sign up"
-              >
-                <NavIcon name="profile" size={18} />
-              </NavLink>
-            )}
+              {gearMenuOpen && (
+                <div
+                  role="menu"
+                  style={{
+                    position: 'absolute',
+                    bottom: '110%',
+                    left: 0,
+                    minWidth: 210,
+                    background: 'var(--bg-surface-2, #262421)',
+                    border: '1px solid var(--border, #3c3a37)',
+                    borderRadius: 'var(--radius, 8px)',
+                    padding: '0.4rem',
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+                    zIndex: 100,
+                    display: 'grid',
+                    gap: '0.2rem',
+                  }}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="nav-item nav-btn"
+                    style={{ width: '100%', justifyContent: 'flex-start' }}
+                    onClick={() => {
+                      setGearMenuOpen(false);
+                      setSidebarOpen(false);
+                      navigate('/settings');
+                    }}
+                  >
+                    <NavIcon name="settings" size={16} />
+                    <span>All Settings</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="nav-item nav-btn"
+                    disabled
+                    title="Coming soon"
+                    style={{ width: '100%', justifyContent: 'flex-start', opacity: 0.6 }}
+                  >
+                    <span>Customize Sidebar (Soon)</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="nav-item nav-btn"
+                    disabled
+                    title="Coming soon"
+                    style={{ width: '100%', justifyContent: 'flex-start', opacity: 0.6 }}
+                  >
+                    <span>Light UI (Soon)</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="nav-item nav-btn"
+                    style={{ width: '100%', justifyContent: 'flex-start' }}
+                    onClick={() => {
+                      setCollapsed((v) => !v);
+                      setGearMenuOpen(false);
+                    }}
+                  >
+                    <span>{collapsed ? 'Expand' : 'Collapse'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="nav-item nav-btn"
+                    disabled
+                    title="Coming soon"
+                    style={{ width: '100%', justifyContent: 'flex-start', opacity: 0.6 }}
+                  >
+                    <span>Help &amp; Support (Soon)</span>
+                  </button>
+                  {user ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="nav-item nav-btn"
+                      style={{ width: '100%', justifyContent: 'flex-start' }}
+                      onClick={() => {
+                        setGearMenuOpen(false);
+                        handleLogout();
+                      }}
+                    >
+                      <NavIcon name="logout" size={16} />
+                      <span>Log Out</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="nav-item nav-btn"
+                      style={{ width: '100%', justifyContent: 'flex-start' }}
+                      onClick={() => {
+                        setGearMenuOpen(false);
+                        navigate('/register');
+                      }}
+                    >
+                      <NavIcon name="profile" size={16} />
+                      <span>Sign up</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </aside>

@@ -1,21 +1,135 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { GameBoard, BOARD_THEMES } from '../components/chess/GameBoard.jsx';
 import { playChessSound } from '../utils/chessSounds.js';
+
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+const SETTINGS_SECTIONS = [
+  { key: 'board', label: 'Board & Pieces', icon: '▦' },
+  { key: 'gameplay', label: 'Gameplay', icon: '♞' },
+  { key: 'profile', label: 'Profile', icon: '👤' },
+  { key: 'interface', label: 'Interface', icon: '🖥' },
+  { key: 'social', label: 'Social', icon: '👥' },
+  { key: 'coach', label: 'Coach', icon: '🎓' },
+  { key: 'notifications', label: 'Notifications', icon: '🔔' },
+  { key: 'account', label: 'Account', icon: '♟' },
+  { key: 'membership', label: 'Membership', icon: '💳' },
+  { key: 'accessibility', label: 'Accessibility', icon: '♿' },
+];
+
+const REWARD_BOARDS = [
+  { key: 'reward_1', label: 'Tournament Wood', light: '#d8b88a', dark: '#8d5b34' },
+  { key: 'reward_2', label: 'Seafoam', light: '#d4e8e0', dark: '#5b8a7a' },
+  { key: 'reward_3', label: 'Gold', light: '#f4e3a1', dark: '#b58d2d' },
+  { key: 'reward_4', label: 'Coral', light: '#fbd8d4', dark: '#d4746b' },
+  { key: 'reward_5', label: 'Emerald', light: '#d6ecd2', dark: '#5b8c52' },
+  { key: 'reward_6', label: 'Slate', light: '#c4cad0', dark: '#6a727a' },
+  { key: 'reward_7', label: 'Ash', light: '#d2d0cc', dark: '#7b7874' },
+  { key: 'reward_8', label: 'Forest', light: '#c9d8c5', dark: '#4f6e49' },
+  { key: 'reward_9', label: 'Walnut', light: '#cbb79f', dark: '#7a5c43' },
+  { key: 'reward_10', label: 'Bronze', light: '#d7c3ae', dark: '#8c6b4f' },
+];
+
+const STANDARD_BOARD_KEYS = ['green', 'wood', 'tan', 'ice_blue', 'dark', 'blue', 'pink', 'purple'];
+
+const PIECE_SETS = [
+  { key: 'neo', label: 'Neo' },
+  { key: 'classic', label: 'Classic' },
+  { key: 'merida', label: 'Merida' },
+];
+
+function SwatchTile({ light, dark, selected, locked, label, onClick }) {
+  return (
+    <button
+      type="button"
+      title={locked ? `${label} — Coming soon` : label}
+      onClick={locked ? undefined : onClick}
+      style={{
+        position: 'relative',
+        width: 48,
+        height: 48,
+        padding: 0,
+        borderRadius: 6,
+        overflow: 'hidden',
+        border: selected ? '2px solid #81b64c' : '2px solid transparent',
+        cursor: locked ? 'not-allowed' : 'pointer',
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gridTemplateRows: '1fr 1fr',
+        opacity: locked ? 0.72 : 1,
+      }}
+    >
+      <span style={{ background: light }} />
+      <span style={{ background: dark }} />
+      <span style={{ background: dark }} />
+      <span style={{ background: light }} />
+      {locked && (
+        <span
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0,0,0,0.3)',
+            color: '#fff',
+            fontSize: '0.95rem',
+          }}
+        >
+          🔒
+        </span>
+      )}
+      {selected && !locked && (
+        <span
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <span
+            style={{
+              width: 20,
+              height: 20,
+              borderRadius: '50%',
+              background: '#81b64c',
+              color: '#fff',
+              fontSize: '0.75rem',
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            ✓
+          </span>
+        </span>
+      )}
+    </button>
+  );
+}
 
 export function SettingsPage() {
   const { user, preferences, refreshMe, logoutAll } = useAuth();
   const navigate = useNavigate();
-  const [tab, setTab] = useState('profile');
+
+  const [section, setSection] = useState('board');
+  const [searchQ, setSearchQ] = useState('');
+  const [boardTab, setBoardTab] = useState('boards'); // boards | pieces | sounds
+  const [boardFilter, setBoardFilter] = useState('all');
   const [notice, setNotice] = useState({ type: '', text: '' });
 
-  // Profile form
+  // Profile
   const [displayName, setDisplayName] = useState('');
   const [countryCode, setCountryCode] = useState('');
   const [bio, setBio] = useState('');
 
-  // Board preferences form
+  // Board & Gameplay preferences
   const [boardTheme, setBoardTheme] = useState('green');
   const [pieceSet, setPieceSet] = useState('neo');
   const [coordinates, setCoordinates] = useState('inside');
@@ -26,7 +140,7 @@ export function SettingsPage() {
   const [allowPremoves, setAllowPremoves] = useState(false);
   const [autoQueen, setAutoQueen] = useState(true);
 
-  // Account forms
+  // Account
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newEmail, setNewEmail] = useState('');
@@ -53,31 +167,40 @@ export function SettingsPage() {
     }
   }, [user, preferences]);
 
+  const savedBoardTheme = preferences?.board_theme || 'green';
+  const savedPieceSet = preferences?.piece_set || 'neo';
+  const savedCoords = preferences?.coordinates || 'inside';
+  const savedPlaySounds = preferences?.play_sounds !== undefined ? Boolean(preferences.play_sounds) : true;
+  const savedSoundVolume = preferences?.sound_volume ?? 80;
+
+  const boardDirty =
+    boardTheme !== savedBoardTheme ||
+    pieceSet !== savedPieceSet ||
+    coordinates !== savedCoords ||
+    playSounds !== savedPlaySounds ||
+    soundVolume !== savedSoundVolume;
+
   const showSuccess = (text) => setNotice({ type: 'success', text });
   const showError = (err) =>
     setNotice({ type: 'error', text: err.message || 'Action failed.' });
 
-  const saveProfile = async (e) => {
-    e.preventDefault();
+  const filteredSections = useMemo(() => {
+    const q = searchQ.trim().toLowerCase();
+    if (!q) return SETTINGS_SECTIONS;
+    return SETTINGS_SECTIONS.filter((s) => s.label.toLowerCase().includes(q));
+  }, [searchQ]);
+
+  const handleCancelBoard = () => {
+    setBoardTheme(savedBoardTheme);
+    setPieceSet(savedPieceSet);
+    setCoordinates(savedCoords);
+    setPlaySounds(savedPlaySounds);
+    setSoundVolume(savedSoundVolume);
     setNotice({ type: '', text: '' });
-    try {
-      await apiFetch('/api/users/me', {
-        method: 'PATCH',
-        body: JSON.stringify({
-          display_name: displayName.trim(),
-          country_code: countryCode.trim() ? countryCode.trim().toUpperCase() : null,
-          bio: bio.trim() || null,
-        }),
-      });
-      await refreshMe();
-      showSuccess('Profile updated.');
-    } catch (err) {
-      showError(err);
-    }
   };
 
   const savePreferences = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     setNotice({ type: '', text: '' });
     try {
       await apiFetch('/api/users/me/preferences', {
@@ -101,7 +224,26 @@ export function SettingsPage() {
     }
   };
 
-  const changePassword = async (e) => {
+  const saveProfile = async (e) => {
+    e.preventDefault();
+    setNotice({ type: '', text: '' });
+    try {
+      await apiFetch('/api/users/me', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          display_name: displayName.trim(),
+          country_code: countryCode.trim() ? countryCode.trim().toUpperCase() : null,
+          bio: bio.trim() || null,
+        }),
+      });
+      await refreshMe();
+      showSuccess('Profile updated.');
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
     e.preventDefault();
     setNotice({ type: '', text: '' });
     try {
@@ -111,19 +253,19 @@ export function SettingsPage() {
       });
       setCurrentPassword('');
       setNewPassword('');
-      showSuccess('Password updated and other sessions revoked.');
+      showSuccess('Password updated. Other sessions revoked.');
     } catch (err) {
       showError(err);
     }
   };
 
-  const changeEmail = async (e) => {
+  const handleChangeEmail = async (e) => {
     e.preventDefault();
     setNotice({ type: '', text: '' });
     try {
       await apiFetch('/api/users/me/email', {
         method: 'PATCH',
-        body: JSON.stringify({ newEmail: newEmail.trim(), password: emailPassword }),
+        body: JSON.stringify({ newEmail, password: emailPassword }),
       });
       setEmailPassword('');
       await refreshMe();
@@ -131,11 +273,6 @@ export function SettingsPage() {
     } catch (err) {
       showError(err);
     }
-  };
-
-  const handleLogoutAll = async () => {
-    await logoutAll();
-    navigate('/login');
   };
 
   const handleCloseAccount = async (e) => {
@@ -146,37 +283,27 @@ export function SettingsPage() {
         method: 'DELETE',
         body: JSON.stringify({ password: closePassword }),
       });
-      await refreshMe();
-      navigate('/login');
+      navigate('/login', { replace: true });
     } catch (err) {
       showError(err);
     }
   };
 
-  return (
-    <div className="grid" style={{ gap: '1rem' }}>
-      <h1 style={{ margin: 0 }}>Settings</h1>
+  const previewPrefs = {
+    ...(preferences || {}),
+    board_theme: boardTheme,
+    piece_set: pieceSet,
+    coordinates,
+  };
 
-      <div className="tabs" role="tablist" aria-label="Settings sections">
-        {[
-          { id: 'profile', label: 'Profile' },
-          { id: 'board', label: 'Board' },
-          { id: 'account', label: 'Account' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            className={`tab-btn ${tab === t.id ? 'active' : ''}`}
-            onClick={() => {
-              setTab(t.id);
-              setNotice({ type: '', text: '' });
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
+  const currentBoardInfo = BOARD_THEMES[boardTheme] || BOARD_THEMES.green;
+  const currentPieceInfo = PIECE_SETS.find((p) => p.key === pieceSet) || PIECE_SETS[0];
+
+  return (
+    <div style={{ maxWidth: 1080, margin: '0 auto', display: 'grid', gap: '1rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+        <span style={{ fontSize: '1.5rem' }} aria-hidden="true">⚙</span>
+        <h1 style={{ margin: 0 }}>Settings</h1>
       </div>
 
       {notice.text && (
@@ -188,280 +315,335 @@ export function SettingsPage() {
         </div>
       )}
 
-      {tab === 'profile' && (
-        <form className="card" onSubmit={saveProfile}>
-          <div className="form-group">
-            <label htmlFor="prof-display">Display Name</label>
-            <input
-              id="prof-display"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="prof-country">Country Code (2 letters)</label>
-            <input
-              id="prof-country"
-              maxLength={2}
-              value={countryCode}
-              onChange={(e) => setCountryCode(e.target.value)}
-              placeholder="US"
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="prof-bio">Bio</label>
-            <textarea
-              id="prof-bio"
-              rows={3}
-              maxLength={500}
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-            />
-          </div>
-          <button type="submit" className="btn btn-primary">
-            Save Profile
-          </button>
-        </form>
-      )}
-
-      {tab === 'board' && (
-        <form className="card grid grid-2" onSubmit={savePreferences}>
-          <div>
-            <div className="form-group">
-              <label htmlFor="pref-theme">Board Theme</label>
-              <select
-                id="pref-theme"
-                value={boardTheme}
-                onChange={(e) => setBoardTheme(e.target.value)}
+      <div
+        className="card"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '220px 1fr',
+          gap: '1.5rem',
+          padding: '1.25rem',
+          alignItems: 'start',
+        }}
+      >
+        <aside style={{ display: 'grid', gap: '0.4rem' }}>
+          <input
+            type="search"
+            className="input"
+            placeholder="Search Settings"
+            aria-label="Search Settings"
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            style={{ marginBottom: '0.4rem' }}
+          />
+          {filteredSections.map((s) => {
+            const active = section === s.key;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => {
+                  setSection(s.key);
+                  setNotice({ type: '', text: '' });
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.6rem',
+                  padding: '0.55rem 0.75rem',
+                  borderRadius: 'var(--radius)',
+                  border: 'none',
+                  borderLeft: active ? '3px solid #81b64c' : '3px solid transparent',
+                  background: active ? 'var(--bg-surface-2)' : 'transparent',
+                  color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  fontWeight: active ? 600 : 400,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                }}
               >
-                <option value="green">Tournament Green</option>
-                <option value="wood">Classic Wood</option>
-                <option value="blue">Slate Blue</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="pref-pieces">Piece Set</label>
-              <select
-                id="pref-pieces"
-                value={pieceSet}
-                onChange={(e) => setPieceSet(e.target.value)}
-              >
-                <option value="neo">Neo</option>
-                <option value="classic">Classic</option>
-                <option value="merida">Merida</option>
-              </select>
-            </div>
-            <div className="form-group">
-              <label htmlFor="pref-coords">Coordinates</label>
-              <select
-                id="pref-coords"
-                value={coordinates}
-                onChange={(e) => setCoordinates(e.target.value)}
-              >
-                <option value="none">None</option>
-                <option value="inside">Inside</option>
-                <option value="outside">Outside</option>
-              </select>
-            </div>
-            <div className="form-group" style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <input
-                id="pref-legal"
-                type="checkbox"
-                checked={showLegalMoves}
-                onChange={(e) => setShowLegalMoves(e.target.checked)}
-              />
-              <label htmlFor="pref-legal" style={{ margin: 0 }}>
-                Show legal move indicators
-              </label>
-            </div>
-            <div className="form-group" style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <input
-                id="pref-highlight"
-                type="checkbox"
-                checked={highlightLastMove}
-                onChange={(e) => setHighlightLastMove(e.target.checked)}
-              />
-              <label htmlFor="pref-highlight" style={{ margin: 0 }}>
-                Highlight last move
-              </label>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.6rem 0', borderTop: '1px solid var(--border)' }}>
+                <span aria-hidden="true">{s.icon}</span>
+                <span>{s.label}</span>
+              </button>
+            );
+          })}
+        </aside>
+
+        <section style={{ minWidth: 0 }}>
+          {section === 'board' && (
+            <div style={{ display: 'grid', gap: '1rem' }}>
               <div>
-                <label htmlFor="pref-sound" style={{ fontWeight: 600, display: 'block' }}>Sound</label>
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Play move, capture, and check sounds</span>
+                <h2 style={{ margin: '0 0 0.25rem' }}>Board &amp; Pieces</h2>
+                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                  Customize the look and feel of your chess set.
+                </p>
               </div>
-              <input
-                id="pref-sound"
-                type="checkbox"
-                checked={playSounds}
-                onChange={(e) => setPlaySounds(e.target.checked)}
-              />
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: '1.25rem', alignItems: 'start' }}>
+                <div style={{ display: 'grid', gap: '0.85rem' }}>
+                  <div className="tabs" role="tablist">
+                    {[
+                      { key: 'boards', label: 'Boards' },
+                      { key: 'pieces', label: 'Pieces' },
+                      { key: 'sounds', label: 'Sounds' },
+                    ].map((t) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={boardTab === t.key}
+                        className={`tab-btn ${boardTab === t.key ? 'active' : ''}`}
+                        onClick={() => setBoardTab(t.key)}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {boardTab === 'boards' && (
+                    <div style={{ display: 'grid', gap: '0.85rem', maxHeight: 340, overflowY: 'auto', paddingRight: '0.35rem' }}>
+                      <select
+                        aria-label="Board filter"
+                        value={boardFilter}
+                        onChange={(e) => setBoardFilter(e.target.value)}
+                      >
+                        <option value="all">All Boards</option>
+                        <option value="standard">Standard</option>
+                      </select>
+
+                      {boardFilter === 'all' && (
+                        <div>
+                          <div style={{ fontWeight: 600, marginBottom: '0.4rem', fontSize: '0.9rem' }}>Rewards</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                            {REWARD_BOARDS.map((rb) => (
+                              <SwatchTile
+                                key={rb.key}
+                                light={rb.light}
+                                dark={rb.dark}
+                                label={rb.label}
+                                locked
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <div style={{ fontWeight: 600, marginBottom: '0.4rem', fontSize: '0.9rem' }}>Standard</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                          {STANDARD_BOARD_KEYS.map((key) => {
+                            const theme = BOARD_THEMES[key];
+                            return (
+                              <SwatchTile
+                                key={key}
+                                light={theme.light}
+                                dark={theme.dark}
+                                label={theme.label}
+                                selected={boardTheme === key}
+                                onClick={() => setBoardTheme(key)}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {boardTab === 'pieces' && (
+                    <div style={{ display: 'grid', gap: '0.75rem' }}>
+                      <div className="form-group">
+                        <label htmlFor="pref-pieces">Piece Set</label>
+                        <select
+                          id="pref-pieces"
+                          value={pieceSet}
+                          onChange={(e) => setPieceSet(e.target.value)}
+                        >
+                          {PIECE_SETS.map((ps) => (
+                            <option key={ps.key} value={ps.key}>{ps.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="form-group">
+                        <label htmlFor="pref-coords">Coordinates</label>
+                        <select
+                          id="pref-coords"
+                          value={coordinates}
+                          onChange={(e) => setCoordinates(e.target.value)}
+                        >
+                          <option value="none">None</option>
+                          <option value="inside">Inside</option>
+                          <option value="outside">Outside</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {boardTab === 'sounds' && (
+                    <div style={{ display: 'grid', gap: '0.75rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <label htmlFor="pref-sound-bp" style={{ fontWeight: 600, display: 'block' }}>Sound</label>
+                          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Play move, capture, and check sounds</span>
+                        </div>
+                        <input
+                          id="pref-sound-bp"
+                          type="checkbox"
+                          checked={playSounds}
+                          onChange={(e) => setPlaySounds(e.target.checked)}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <label htmlFor="pref-volume-bp" style={{ fontWeight: 600, display: 'block' }}>Volume ({soundVolume}%)</label>
+                          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Adjust sound effect volume</span>
+                        </div>
+                        <input
+                          id="pref-volume-bp"
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={soundVolume}
+                          disabled={!playSounds}
+                          onChange={(e) => setSoundVolume(Number(e.target.value))}
+                          onMouseUp={() => playChessSound('move', playSounds, soundVolume)}
+                          onTouchEnd={() => playChessSound('move', playSounds, soundVolume)}
+                          onKeyUp={() => playChessSound('move', playSounds, soundVolume)}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.5rem' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={!boardDirty}
+                      onClick={handleCancelBoard}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={!boardDirty}
+                      onClick={savePreferences}
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gap: '0.65rem' }}>
+                  <div style={{ width: 260, maxWidth: '100%' }}>
+                    <GameBoard fen={START_FEN} readOnly preferences={previewPrefs} boardWidth={260} />
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.5rem 0.75rem', background: 'var(--bg-surface-2)', borderRadius: 'var(--radius)' }}>
+                    <SwatchTile light={currentBoardInfo.light} dark={currentBoardInfo.dark} label={currentBoardInfo.label} />
+                    <strong>{currentBoardInfo.label}</strong>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.5rem 0.75rem', background: 'var(--bg-surface-2)', borderRadius: 'var(--radius)' }}>
+                    <span style={{ fontSize: '1.5rem' }}>♞</span>
+                    <strong>{currentPieceInfo.label}</strong>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.6rem 0', borderTop: '1px solid var(--border)' }}>
+          )}
+
+          {section === 'gameplay' && (
+            <form onSubmit={savePreferences} style={{ display: 'grid', gap: '0.75rem' }}>
+              <h2 style={{ margin: 0 }}>Gameplay</h2>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0', borderTop: '1px solid var(--border)' }}>
+                <div>
+                  <label htmlFor="pref-legal" style={{ fontWeight: 600, display: 'block' }}>Show legal move indicators</label>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Highlight legal destination squares</span>
+                </div>
+                <input id="pref-legal" type="checkbox" checked={showLegalMoves} onChange={(e) => setShowLegalMoves(e.target.checked)} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0', borderTop: '1px solid var(--border)' }}>
+                <div>
+                  <label htmlFor="pref-highlight" style={{ fontWeight: 600, display: 'block' }}>Highlight last move</label>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Highlight the previous move squares</span>
+                </div>
+                <input id="pref-highlight" type="checkbox" checked={highlightLastMove} onChange={(e) => setHighlightLastMove(e.target.checked)} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0', borderTop: '1px solid var(--border)' }}>
+                <div>
+                  <label htmlFor="pref-premove" style={{ fontWeight: 600, display: 'block' }}>Premoves</label>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Queue one move during opponent&apos;s turn</span>
+                </div>
+                <input id="pref-premove" type="checkbox" checked={allowPremoves} onChange={(e) => setAllowPremoves(e.target.checked)} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0', borderTop: '1px solid var(--border)' }}>
+                <div>
+                  <label htmlFor="pref-autoqueen" style={{ fontWeight: 600, display: 'block' }}>Auto-Queen</label>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Promote pawns to Queen automatically</span>
+                </div>
+                <input id="pref-autoqueen" type="checkbox" checked={autoQueen} onChange={(e) => setAutoQueen(e.target.checked)} />
+              </div>
               <div>
-                <label htmlFor="pref-volume" style={{ fontWeight: 600, display: 'block' }}>Volume ({soundVolume}%)</label>
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Adjust sound effect volume</span>
+                <button type="submit" className="btn btn-primary">Save</button>
               </div>
-              <input
-                id="pref-volume"
-                type="range"
-                min={0}
-                max={100}
-                value={soundVolume}
-                disabled={!playSounds}
-                onChange={(e) => setSoundVolume(Number(e.target.value))}
-                onMouseUp={() => playChessSound('move', playSounds, soundVolume)}
-                onTouchEnd={() => playChessSound('move', playSounds, soundVolume)}
-                onKeyUp={() => playChessSound('move', playSounds, soundVolume)}
-              />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.6rem 0', borderTop: '1px solid var(--border)' }}>
+            </form>
+          )}
+
+          {section === 'profile' && (
+            <form onSubmit={saveProfile} style={{ display: 'grid', gap: '0.75rem' }}>
+              <h2 style={{ margin: 0 }}>Profile</h2>
+              <div className="form-group">
+                <label htmlFor="prof-display">Display Name</label>
+                <input id="prof-display" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={50} required />
+              </div>
+              <div className="form-group">
+                <label htmlFor="prof-country">Country Code (2-letter, e.g. US, IN)</label>
+                <input id="prof-country" value={countryCode} onChange={(e) => setCountryCode(e.target.value)} maxLength={2} />
+              </div>
+              <div className="form-group">
+                <label htmlFor="prof-bio">Bio</label>
+                <textarea id="prof-bio" rows={3} maxLength={500} value={bio} onChange={(e) => setBio(e.target.value)} />
+              </div>
               <div>
-                <label htmlFor="pref-premove" style={{ fontWeight: 600, display: 'block' }}>Premoves</label>
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Queue one move during opponent&apos;s turn</span>
+                <button type="submit" className="btn btn-primary">Save Profile</button>
               </div>
-              <input
-                id="pref-premove"
-                type="checkbox"
-                checked={allowPremoves}
-                onChange={(e) => setAllowPremoves(e.target.checked)}
-              />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.6rem 0', borderTop: '1px solid var(--border)' }}>
+            </form>
+          )}
+
+          {section === 'account' && (
+            <div style={{ display: 'grid', gap: '1.25rem' }}>
+              <h2 style={{ margin: 0 }}>Account</h2>
+              <form onSubmit={handleChangePassword} style={{ display: 'grid', gap: '0.5rem' }}>
+                <h3 style={{ margin: 0, fontSize: '1rem' }}>Change Password</h3>
+                <input type="password" placeholder="Current Password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+                <input type="password" placeholder="New Password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+                <div><button type="submit" className="btn btn-primary">Update Password</button></div>
+              </form>
+              <form onSubmit={handleChangeEmail} style={{ display: 'grid', gap: '0.5rem' }}>
+                <h3 style={{ margin: 0, fontSize: '1rem' }}>Change Email</h3>
+                <input type="email" placeholder="New Email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} required />
+                <input type="password" placeholder="Confirm Password" value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} required />
+                <div><button type="submit" className="btn btn-primary">Update Email</button></div>
+              </form>
               <div>
-                <label htmlFor="pref-autoqueen" style={{ fontWeight: 600, display: 'block' }}>Auto-Queen</label>
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Promote pawns to Queen automatically</span>
+                <button type="button" className="btn btn-secondary" onClick={async () => { await logoutAll(); navigate('/login', { replace: true }); }}>
+                  Log out of all devices
+                </button>
               </div>
-              <input
-                id="pref-autoqueen"
-                type="checkbox"
-                checked={autoQueen}
-                onChange={(e) => setAutoQueen(e.target.checked)}
-              />
+              <form onSubmit={handleCloseAccount} style={{ display: 'grid', gap: '0.5rem', borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
+                <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--danger, #e05a47)' }}>Close Account</h3>
+                <input type="password" placeholder="Password to confirm" value={closePassword} onChange={(e) => setClosePassword(e.target.value)} required />
+                <div><button type="submit" className="btn btn-danger">Close Account</button></div>
+              </form>
             </div>
-            <button type="submit" className="btn btn-primary">
-              Save Board Preferences
-            </button>
-          </div>
+          )}
 
-          <div>
-            <p style={{ marginTop: 0, color: 'var(--text-secondary)' }}>
-              Preview ({boardTheme} · {pieceSet} · coords: {coordinates})
-            </p>
-            <div
-              className={`board-preview theme-${boardTheme}`}
-              aria-label="Board theme preview"
-            >
-              {Array.from({ length: 16 }, (_, idx) => {
-                const row = Math.floor(idx / 4);
-                const col = idx % 4;
-                const isLight = (row + col) % 2 === 0;
-                return (
-                  <div
-                    key={idx}
-                    className={isLight ? 'sq-light' : 'sq-dark'}
-                  />
-                );
-              })}
+          {['interface', 'social', 'coach', 'notifications', 'membership', 'accessibility'].includes(section) && (
+            <div>
+              <h2 style={{ margin: '0 0 0.5rem' }}>
+                {SETTINGS_SECTIONS.find((s) => s.key === section)?.label}
+              </h2>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>Coming soon</p>
             </div>
-          </div>
-        </form>
-      )}
-
-      {tab === 'account' && (
-        <div className="grid" style={{ gap: '1rem' }}>
-          <form className="card" onSubmit={changePassword}>
-            <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>Change Password</h2>
-            <div className="form-group">
-              <label htmlFor="pw-current">Current Password</label>
-              <input
-                id="pw-current"
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="pw-new">New Password</label>
-              <input
-                id="pw-new"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-              />
-            </div>
-            <button type="submit" className="btn btn-primary">
-              Update Password
-            </button>
-          </form>
-
-          <form className="card" onSubmit={changeEmail}>
-            <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>Change Email</h2>
-            <div className="form-group">
-              <label htmlFor="em-new">New Email</label>
-              <input
-                id="em-new"
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="em-pw">Confirm Password</label>
-              <input
-                id="em-pw"
-                type="password"
-                value={emailPassword}
-                onChange={(e) => setEmailPassword(e.target.value)}
-                required
-              />
-            </div>
-            <button type="submit" className="btn btn-primary">
-              Update Email
-            </button>
-          </form>
-
-          <div className="card">
-            <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>Sessions</h2>
-            <p style={{ color: 'var(--text-secondary)' }}>
-              Revoke all active sessions across all browsers and devices.
-            </p>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={handleLogoutAll}
-            >
-              Log out on all devices
-            </button>
-          </div>
-
-          <form className="card" onSubmit={handleCloseAccount}>
-            <h2 style={{ marginTop: 0, fontSize: '1.05rem', color: 'var(--danger)' }}>
-              Close Account
-            </h2>
-            <p style={{ color: 'var(--text-secondary)' }}>
-              Soft-closes your account and revokes all active sessions.
-            </p>
-            <div className="form-group">
-              <label htmlFor="close-pw">Confirm Password</label>
-              <input
-                id="close-pw"
-                type="password"
-                value={closePassword}
-                onChange={(e) => setClosePassword(e.target.value)}
-                required
-              />
-            </div>
-            <button type="submit" className="btn btn-danger">
-              Close Account
-            </button>
-          </form>
-        </div>
-      )}
+          )}
+        </section>
+      </div>
     </div>
   );
 }
