@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { CoachAvatar } from '../CoachAvatar.jsx';
+import { speakCoachLine, stopCoachSpeech } from '../../utils/coachSpeech.js';
 
 const REASON_LABELS = {
   checkmate: 'By Checkmate',
@@ -64,12 +65,15 @@ export function GameOverModal({
   useEffect(() => {
     if (!gameOver || !coach) return;
     const voiceOn = preferences?.coach_voice !== undefined ? Boolean(preferences.coach_voice) : true;
-    if (!voiceOn || typeof window === 'undefined' || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(summaryText);
-    utter.pitch = coach.voice_pitch ?? 1;
-    utter.rate = coach.voice_rate ?? 1;
-    window.speechSynthesis.speak(utter);
+    if (!voiceOn) return;
+    speakCoachLine({
+      text: summaryText,
+      voiceId: coach.voice_id || 'af_heart',
+      pitch: coach.voice_pitch ?? 1,
+      rate: coach.voice_rate ?? 1,
+      maxMs: 4000,
+    });
+    return () => stopCoachSpeech();
   }, [gameOver, coach, summaryText, preferences?.coach_voice]);
 
   if (!gameOver) return null;

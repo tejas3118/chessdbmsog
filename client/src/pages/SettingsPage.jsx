@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { CoachAvatar } from '../components/CoachAvatar.jsx';
 import { GameBoard, BOARD_THEMES } from '../components/chess/GameBoard.jsx';
 import { playChessSound } from '../utils/chessSounds.js';
+import { speakCoachLine, stopCoachSpeech } from '../utils/coachSpeech.js';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -306,12 +307,17 @@ export function SettingsPage() {
   };
 
   const speakCoach = (coach, enabled) => {
-    if (!enabled || !coach || typeof window === 'undefined' || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(coach.intro_quote);
-    utter.pitch = coach.voice_pitch ?? 1;
-    utter.rate = coach.voice_rate ?? 1;
-    window.speechSynthesis.speak(utter);
+    if (!enabled || !coach) {
+      stopCoachSpeech();
+      return;
+    }
+    speakCoachLine({
+      text: coach.intro_quote,
+      voiceId: coach.voice_id || 'af_heart',
+      pitch: coach.voice_pitch ?? 1,
+      rate: coach.voice_rate ?? 1,
+      maxMs: 4000,
+    });
   };
 
   const updateCoachPref = async (patch, speakFor = null) => {

@@ -14,3 +14,7 @@ server/data/
 .vscode/
 .idea/
 data/
+
+# Kokoro TTS model & audio cache
+server/storage/tts/
+.cache/

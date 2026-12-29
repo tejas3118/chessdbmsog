@@ -9,6 +9,7 @@ import { MoveList } from '../components/chess/MoveList.jsx';
 import { CoachAvatar } from '../components/CoachAvatar.jsx';
 import { createStockfishEngine } from '../engine/stockfish.js';
 import { playChessSound } from '../utils/chessSounds.js';
+import { speakCoachLine, stopCoachSpeech } from '../utils/coachSpeech.js';
 
 const LEVEL_ELO = {
   beginner: 400,
@@ -47,7 +48,7 @@ export function PlayCoachPage() {
 
   const [reactionText, setReactionText] = useState('');
   const [mood, setMood] = useState('neutral');
-  const lastLineIdRef = useRef(null);
+  const lastLineIdsRef = useRef([]);
   const engineRef = useRef(null);
 
   const selectedCoach = useMemo(() => {
@@ -90,32 +91,32 @@ export function PlayCoachPage() {
         engineRef.current.terminate();
         engineRef.current = null;
       }
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-      }
+      stopCoachSpeech();
     };
   }, []);
 
   const react = useCallback(
-    (event, nextMood = 'neutral') => {
+    async (event, nextMood = 'neutral') => {
       const pool = lines.filter((l) => l.event === event && l.level === level);
       const fallback = lines.filter((l) => l.event === event);
       const candidates = pool.length > 0 ? pool : fallback;
       if (candidates.length === 0) return;
 
-      const filtered = candidates.filter((c) => c.id !== lastLineIdRef.current);
+      const filtered = candidates.filter((c) => !lastLineIdsRef.current.includes(c.id));
       const pickFrom = filtered.length > 0 ? filtered : candidates;
       const chosen = pickFrom[Math.floor(Math.random() * pickFrom.length)];
-      lastLineIdRef.current = chosen.id;
+      lastLineIdsRef.current = [...lastLineIdsRef.current.slice(-4), chosen.id];
       setReactionText(chosen.text);
       setMood(nextMood);
 
-      if (voicePref && !muted && typeof window !== 'undefined' && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(chosen.text);
-        utter.pitch = selectedCoach.voice_pitch ?? 1;
-        utter.rate = selectedCoach.voice_rate ?? 1;
-        window.speechSynthesis.speak(utter);
+      if (voicePref && !muted) {
+        await speakCoachLine({
+          text: chosen.text,
+          voiceId: selectedCoach.voice_id || 'af_heart',
+          pitch: selectedCoach.voice_pitch ?? 1,
+          rate: selectedCoach.voice_rate ?? 1,
+          maxMs: 4000,
+        });
       }
     },
     [lines, level, selectedCoach, voicePref, muted]
@@ -164,9 +165,9 @@ export function PlayCoachPage() {
         setViewPly(data.move.ply);
 
         if (data.gameOver) {
-          setGameOver({ result: data.result, reason: data.termination });
+          setGameOver({ result: data.gameOver.result, reason: data.gameOver.termination });
           playChessSound('end', soundEnabled, soundVolume);
-          react('end', data.result === '1/2-1/2' ? 'neutral' : 'happy');
+          await react('end', data.gameOver.result === '1/2-1/2' ? 'neutral' : 'happy');
         } else if (data.move.san?.includes('+')) {
           playChessSound('check', soundEnabled, soundVolume);
           react('check', 'shocked');
@@ -224,6 +225,12 @@ export function PlayCoachPage() {
     if (derived.turn !== activeGame.human_color) return false;
 
     try {
+      let beforeEval = null;
+      if (engineRef.current) {
+        const bRes = await engineRef.current.evaluate({ fen: derived.fen, depth: 8, movetime: 350, multiPv: 1 });
+        beforeEval = bRes?.lines?.[0] || null;
+      }
+
       const res = await apiFetch(`/api/games/${activeGame.id}/bot-move`, {
         method: 'POST',
         body: JSON.stringify({ from, to, promotion }),
@@ -235,20 +242,44 @@ export function PlayCoachPage() {
       setViewPly(res.move.ply);
 
       if (res.gameOver) {
-        setGameOver({ result: res.result, reason: res.termination });
+        setGameOver({ result: res.gameOver.result, reason: res.gameOver.termination });
         playChessSound('end', soundEnabled, soundVolume);
-        react('end', 'happy');
+        await react('end', 'happy');
       } else {
+        let judgeEvent = 'good';
+        let judgeMood = 'happy';
         if (res.move.san?.includes('+')) {
           playChessSound('check', soundEnabled, soundVolume);
-          react('check', 'happy');
+          judgeEvent = 'check';
         } else if (res.move.san?.includes('x')) {
           playChessSound('capture', soundEnabled, soundVolume);
-          react('great', 'happy');
         } else {
           playChessSound('move', soundEnabled, soundVolume);
-          react('good', 'happy');
         }
+
+        if (engineRef.current && beforeEval) {
+          const aRes = await engineRef.current.evaluate({ fen: res.fen, depth: 8, movetime: 350, multiPv: 1 });
+          const afterLine = aRes?.lines?.[0] || null;
+          const isBest = beforeEval.pv?.[0] === res.move.uci;
+          const toCp = (l, sign = 1) => {
+            if (!l) return 0;
+            if (l.mate != null) return (l.mate > 0 ? 10000 : -10000) * sign;
+            return (l.cp ?? 0) * sign;
+          };
+          const loss = toCp(beforeEval, 1) - toCp(afterLine, -1);
+          if (loss >= 300) {
+            judgeEvent = 'blunder';
+            judgeMood = 'shocked';
+          } else if (loss >= 100) {
+            judgeEvent = 'mistake';
+            judgeMood = 'shocked';
+          } else if (isBest) {
+            judgeEvent = 'great';
+            judgeMood = 'happy';
+          }
+        }
+
+        await react(judgeEvent, judgeMood);
         requestBotReply(activeGame, res.fen);
       }
       return true;

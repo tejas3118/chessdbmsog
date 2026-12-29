@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { validateBody } from '../middleware/validate.js';
+import { synthesizeSpeech } from '../services/ttsService.js';
 
 const updateProfileSchema = z.object({
   display_name: z.string().trim().min(1).max(50).optional(),
@@ -62,6 +63,17 @@ export function createUserRoutes({ userService, socialService, authMiddleware })
     try {
       const lines = userService.listCoachLines ? userService.listCoachLines(req.params.id) : [];
       res.json({ lines });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/tts', async (req, res, next) => {
+    try {
+      const { text, voice_id } = req.body || {};
+      const wav = await synthesizeSpeech({ text, voiceId: voice_id || 'af_heart' });
+      res.setHeader('Content-Type', 'audio/wav');
+      res.send(wav);
     } catch (err) {
       next(err);
     }
