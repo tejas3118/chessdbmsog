@@ -705,6 +705,38 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       cleanupStaleGames(userId, { closeBotGames: false });
       return gameRepo.findActiveGameForUser(userId) || null;
     },
+
+    saveCoachGame({ userId, humanColor, result, termination, moves = [] }) {
+      const game = gameRepo.createGame({
+        whiteUserId: humanColor === 'w' ? userId : null,
+        blackUserId: humanColor === 'b' ? userId : null,
+        botId: 1,
+        timeControlId: 1,
+        isRated: false,
+        initialFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        whiteTimeMs: 600000,
+        blackTimeMs: 600000,
+      });
+      for (let i = 0; i < moves.length; i++) {
+        const m = moves[i];
+        gameRepo.recordMove({
+          gameId: game.id,
+          ply: i + 1,
+          san: m.san,
+          uci: m.uci,
+          fenAfter: m.fen,
+          timeSpentMs: 1000,
+        });
+      }
+      gameRepo.finishGame({
+        gameId: game.id,
+        status: 'finished',
+        result: result || '1/2-1/2',
+        termination: termination || 'checkmate',
+        finalFen: moves.length ? moves[moves.length - 1].fen : 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      });
+      return { gameId: game.id };
+    },
     startNewGame,
     resolveTimeControl,
     assertNotInActiveGame,

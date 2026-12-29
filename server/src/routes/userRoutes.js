@@ -23,6 +23,9 @@ const updatePreferencesSchema = z.object({
   sound_volume: z.number().int().min(0).max(100).optional(),
   allow_premoves: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
   auto_queen: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
+  coach_id: z.number().int().min(1).max(8).optional(),
+  coach_voice: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
+  coach_autosave: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
 });
 
 const changePasswordSchema = z.object({
@@ -45,6 +48,24 @@ const closeAccountSchema = z.object({
 
 export function createUserRoutes({ userService, socialService, authMiddleware }) {
   const router = Router();
+
+  router.get('/coaches', (_req, res, next) => {
+    try {
+      const coaches = userService.listCoaches ? userService.listCoaches() : [];
+      res.json({ coaches });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/coaches/:id/lines', (req, res, next) => {
+    try {
+      const lines = userService.listCoachLines ? userService.listCoachLines(req.params.id) : [];
+      res.json({ lines });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get('/search', (req, res, next) => {
     try {

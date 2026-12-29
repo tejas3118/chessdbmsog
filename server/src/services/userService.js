@@ -4,6 +4,14 @@ import { AppError } from '../utils/errors.js';
 
 export function createUserService({ db, userRepo, sessionRepo, clubRepo = null }) {
   return {
+    listCoaches() {
+      return userRepo.listCoaches();
+    },
+
+    listCoachLines(coachId) {
+      return userRepo.listCoachLines(coachId);
+    },
+
     getMe(userId) {
       const user = userRepo.findById(userId);
       if (!user) {

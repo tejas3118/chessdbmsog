@@ -15,6 +15,7 @@ import { LiveGamePage } from './pages/LiveGamePage.jsx';
 import { LocalPlayPage } from './pages/LocalPlayPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { PlayComputerPage } from './pages/PlayComputerPage.jsx';
+import { PlayCoachPage } from './pages/PlayCoachPage.jsx';
 import { PlayLandingPage } from './pages/PlayLandingPage.jsx';
 import { PlayPage } from './pages/PlayPage.jsx';
 import { ProfilePage } from './pages/ProfilePage.jsx';
@@ -73,6 +74,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <PlayComputerPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/play/coach"
+            element={
+              <ProtectedRoute>
+                <PlayCoachPage />
               </ProtectedRoute>
             }
           />

@@ -213,7 +213,7 @@ export function Layout() {
         items: [
           { label: 'Play Online', to: '/play/online', icon: 'play' },
           { label: 'Play Bots', to: '/play/computer', icon: 'bots' },
-          { label: 'Play Coach', disabled: true, icon: 'learn' },
+          { label: 'Play Coach', to: '/play/coach', icon: 'learn' },
           { divider: true },
           { label: 'Stats', disabled: true, icon: 'stats' },
           { label: 'Tournaments', disabled: true, icon: 'leaderboard' },
@@ -241,7 +241,7 @@ export function Layout() {
         matchPaths: [],
         items: [
           { label: 'Lessons', disabled: true, icon: 'learn' },
-          { label: 'Play Coach', disabled: true, icon: 'learn' },
+          { label: 'Play Coach', to: '/play/coach', icon: 'learn' },
           { label: 'Openings', disabled: true, icon: 'learn' },
         ],
       },

@@ -195,6 +195,20 @@ export function GameReviewPage() {
               )}
               {retryFeedback && <p style={{ margin: '0.5rem 0 0', fontWeight: 600 }}>{retryFeedback}</p>}
             </div>
+            {selectedMove?.classification && (
+              <div className="card" style={{ background: 'var(--bg-surface-2)' }}>
+                <strong>Coach</strong>:{' '}
+                {selectedMove.classification === 'blunder'
+                  ? 'That was a blunder—check for hanging pieces or tactics.'
+                  : selectedMove.classification === 'mistake'
+                  ? 'A mistake here; look for a more active continuation.'
+                  : selectedMove.classification === 'inaccuracy'
+                  ? 'Slight inaccuracy—there was a cleaner option.'
+                  : selectedMove.classification === 'best' || selectedMove.classification === 'great'
+                  ? 'Strong move! You found the top idea.'
+                  : 'Solid move.'}
+              </div>
+            )}
           </>}
           <MoveList history={history} viewPly={ply} onSelectPly={setPly} />
           {review && <div className="card" aria-label="Move classification legend">

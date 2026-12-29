@@ -30,6 +30,22 @@ export function createGameRoutes({ gameService, botService, authMiddleware }) {
     }
   });
 
+  router.post('/coach', authMiddleware.requireAuth, (req, res, next) => {
+    try {
+      const { human_color, result, termination, moves = [] } = req.body || {};
+      const data = gameService.saveCoachGame({
+        userId: req.user.id,
+        humanColor: human_color === 'b' ? 'b' : 'w',
+        result,
+        termination,
+        moves,
+      });
+      res.status(201).json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.post(
     '/bot',
     authMiddleware.requireAuth,

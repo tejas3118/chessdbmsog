@@ -10,6 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@dicebear/collection": "^9.4.3",
+    "@dicebear/core": "^9.4.3",
     "chess.js": "^1.4.0",
     "flag-icons": "^7.10.0",
     "react": "^18.3.1",

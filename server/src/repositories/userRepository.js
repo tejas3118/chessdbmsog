@@ -103,11 +103,27 @@ export function createUserRepository(db) {
           `SELECT board_theme, piece_set, coordinates, piece_notation,
                   animation_speed, sound_theme, show_legal_moves,
                   highlight_last_move, play_sounds, white_always_on_bottom,
-                  sound_volume, allow_premoves, auto_queen
+                  sound_volume, allow_premoves, auto_queen,
+                  coach_id, coach_voice, coach_autosave
            FROM user_preferences
            WHERE user_id = ?`
         )
         .get(userId);
+    },
+
+    listCoaches() {
+      return db.prepare(`SELECT * FROM coaches ORDER BY id ASC`).all();
+    },
+
+    listCoachLines(coachId) {
+      return db
+        .prepare(
+          `SELECT id, coach_id, event, level, text
+           FROM coach_lines
+           WHERE coach_id = ? OR coach_id IS NULL
+           ORDER BY coach_id DESC, id ASC`
+        )
+        .all(Number(coachId));
     },
 
     getStats(userId) {
@@ -151,6 +167,9 @@ export function createUserRepository(db) {
         'sound_volume',
         'allow_premoves',
         'auto_queen',
+        'coach_id',
+        'coach_voice',
+        'coach_autosave',
       ];
       const sets = [];
       const values = [];

@@ -1,36 +1,78 @@
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../../api/client.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { CoachAvatar } from '../CoachAvatar.jsx';
+
 const REASON_LABELS = {
-  checkmate: 'Checkmate',
-  stalemate: 'Stalemate',
-  threefold_repetition: 'Threefold Repetition',
-  insufficient_material: 'Insufficient Material',
-  fifty_move: 'Fifty-Move Rule',
-  draw: 'Draw',
-  draw_agreement: 'Draw by Agreement',
-  resignation: 'Resignation',
-  timeout: 'Timeout',
-  abandonment: 'Abandonment',
+  checkmate: 'By Checkmate',
+  stalemate: 'By Stalemate',
+  threefold_repetition: 'By Threefold Repetition',
+  insufficient_material: 'By Insufficient Material',
+  fifty_move: 'By Fifty-Move Rule',
+  draw: 'By Draw',
+  draw_agreement: 'By Agreement',
+  resignation: 'By Resignation',
+  timeout: 'By Timeout',
+  abandonment: 'By Abandonment',
   aborted: 'Game Aborted',
 };
 
 export function GameOverModal({
   gameOver,
   ratingDelta = null,
+  counts = null,
   onNewGame,
   onRematch = null,
   onReview = null,
   rematchLabel = 'Rematch',
   onClose,
 }) {
-  if (!gameOver) return null;
+  const { preferences } = useAuth() || {};
+  const [coach, setCoach] = useState(null);
+
+  useEffect(() => {
+    if (!gameOver) return;
+    apiFetch('/api/users/coaches')
+      .then((d) => {
+        const list = d.coaches || [];
+        const id = preferences?.coach_id ?? 1;
+        setCoach(list.find((c) => c.id === Number(id)) || list[0] || null);
+      })
+      .catch(() => {});
+  }, [gameOver, preferences?.coach_id]);
 
   const title =
-    gameOver.result === '1-0'
-      ? 'White Wins'
-      : gameOver.result === '0-1'
-      ? 'Black Wins'
-      : gameOver.reason === 'aborted'
+    gameOver?.result === '1-0'
+      ? 'White Wins!'
+      : gameOver?.result === '0-1'
+      ? 'Black Wins!'
+      : gameOver?.reason === 'aborted'
       ? 'Game Aborted'
-      : 'Draw';
+      : 'Draw!';
+
+  const mistakes = counts?.mistake ?? 0;
+  const blunders = counts?.blunder ?? 0;
+  const greatCount = counts?.great ?? 0;
+  const bestCount = counts?.best ?? 0;
+  const excellentCount = counts?.excellent ?? 0;
+
+  const summaryText =
+    gameOver?.result === '1/2-1/2'
+      ? `Close game! ${mistakes} mistakes, ${blunders} blunders. Tip: review the key turning points.`
+      : `Nice effort! ${mistakes} mistakes, ${blunders} blunders. Tip: check your best moves in Game Review.`;
+
+  useEffect(() => {
+    if (!gameOver || !coach) return;
+    const voiceOn = preferences?.coach_voice !== undefined ? Boolean(preferences.coach_voice) : true;
+    if (!voiceOn || typeof window === 'undefined' || !window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(summaryText);
+    utter.pitch = coach.voice_pitch ?? 1;
+    utter.rate = coach.voice_rate ?? 1;
+    window.speechSynthesis.speak(utter);
+  }, [gameOver, coach, summaryText, preferences?.coach_voice]);
+
+  if (!gameOver) return null;
 
   return (
     <div
@@ -48,52 +90,68 @@ export function GameOverModal({
         zIndex: 40,
       }}
     >
-      <div className="card" style={{ maxWidth: 380, width: '100%', textAlign: 'center' }}>
-        <h2 style={{ marginTop: 0 }}>{title}</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '1.05rem' }}>
-          {gameOver.result ? `${gameOver.result} · ` : ''}
+      <div className="card" style={{ maxWidth: 400, width: '100%', textAlign: 'center', display: 'grid', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span />
+          <h2 style={{ margin: 0 }}>{title}</h2>
+          <button type="button" className="btn btn-secondary" onClick={onClose} aria-label="Close" style={{ padding: '0.25rem 0.55rem' }}>
+            ✕
+          </button>
+        </div>
+
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
           {REASON_LABELS[gameOver.reason] || gameOver.reason}
         </p>
 
         {ratingDelta != null && (
-          <p
-            style={{
-              fontWeight: 700,
-              color: ratingDelta >= 0 ? 'var(--accent)' : 'var(--danger)',
-            }}
-          >
+          <p style={{ margin: 0, fontWeight: 700, fontSize: '1.15rem', color: ratingDelta >= 0 ? 'var(--accent)' : 'var(--danger)' }}>
             Rating: {ratingDelta >= 0 ? `+${ratingDelta}` : ratingDelta}
           </p>
         )}
 
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '0.5rem',
-            justifyContent: 'center',
-            marginTop: '1rem',
-          }}
+        {coach && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', textAlign: 'left' }}>
+            <CoachAvatar color={coach.avatar_color} name={coach.name} mood="happy" size={52} />
+            <div style={{ flex: 1, background: '#fff', color: '#1e1e1e', padding: '0.55rem 0.75rem', borderRadius: 8, fontSize: '0.85rem' }}>
+              {summaryText}
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+          <div style={{ padding: '0.45rem', background: 'var(--bg-surface-2)', borderRadius: 8 }}>
+            <div style={{ fontWeight: 700 }}>{greatCount}</div>
+            <div style={{ fontSize: '0.78rem', color: '#60a5fa' }}>Great</div>
+          </div>
+          <div style={{ padding: '0.45rem', background: 'var(--bg-surface-2)', borderRadius: 8 }}>
+            <div style={{ fontWeight: 700 }}>{bestCount}</div>
+            <div style={{ fontSize: '0.78rem', color: '#81b64c' }}>Best</div>
+          </div>
+          <div style={{ padding: '0.45rem', background: 'var(--bg-surface-2)', borderRadius: 8 }}>
+            <div style={{ fontWeight: 700 }}>{excellentCount}</div>
+            <div style={{ fontSize: '0.78rem', color: '#4ade80' }}>Excellent</div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!onReview}
+          onClick={onReview || undefined}
+          style={{ width: '100%' }}
         >
+          Game Review
+        </button>
+
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button type="button" className="btn btn-secondary" onClick={onNewGame} style={{ flex: 1 }}>
+            New Game
+          </button>
           {onRematch && (
-            <button type="button" className="btn btn-primary" onClick={onRematch}>
+            <button type="button" className="btn btn-secondary" onClick={onRematch} style={{ flex: 1 }}>
               {rematchLabel}
             </button>
           )}
-          <button type="button" className="btn btn-primary" onClick={onNewGame}>
-            New Game
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={!onReview}
-            onClick={onReview || undefined}
-          >
-            Review
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Board
-          </button>
         </div>
       </div>
     </div>

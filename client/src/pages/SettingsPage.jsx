@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { CoachAvatar } from '../components/CoachAvatar.jsx';
 import { GameBoard, BOARD_THEMES } from '../components/chess/GameBoard.jsx';
 import { playChessSound } from '../utils/chessSounds.js';
 
@@ -147,6 +148,18 @@ export function SettingsPage() {
   const [emailPassword, setEmailPassword] = useState('');
   const [closePassword, setClosePassword] = useState('');
 
+  // Coach
+  const [coaches, setCoaches] = useState([]);
+  const [coachId, setCoachId] = useState(1);
+  const [coachVoice, setCoachVoice] = useState(true);
+  const [coachAutosave, setCoachAutosave] = useState(true);
+
+  useEffect(() => {
+    apiFetch('/api/users/coaches')
+      .then((d) => setCoaches(d.coaches || []))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (user) {
       setDisplayName(user.display_name || '');
@@ -164,6 +177,9 @@ export function SettingsPage() {
       setSoundVolume(preferences.sound_volume ?? 80);
       setAllowPremoves(Boolean(preferences.allow_premoves));
       setAutoQueen(preferences.auto_queen !== undefined ? Boolean(preferences.auto_queen) : true);
+      setCoachId(preferences.coach_id ?? 1);
+      setCoachVoice(preferences.coach_voice !== undefined ? Boolean(preferences.coach_voice) : true);
+      setCoachAutosave(preferences.coach_autosave !== undefined ? Boolean(preferences.coach_autosave) : true);
     }
   }, [user, preferences]);
 
@@ -288,6 +304,32 @@ export function SettingsPage() {
       showError(err);
     }
   };
+
+  const speakCoach = (coach, enabled) => {
+    if (!enabled || !coach || typeof window === 'undefined' || !window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(coach.intro_quote);
+    utter.pitch = coach.voice_pitch ?? 1;
+    utter.rate = coach.voice_rate ?? 1;
+    window.speechSynthesis.speak(utter);
+  };
+
+  const updateCoachPref = async (patch, speakFor = null) => {
+    setNotice({ type: '', text: '' });
+    try {
+      await apiFetch('/api/users/me/preferences', {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      });
+      await refreshMe();
+      if (speakFor) speakCoach(speakFor, patch.coach_voice ?? coachVoice);
+      showSuccess('Saved');
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const selectedCoach = coaches.find((c) => c.id === Number(coachId)) || coaches[0] || null;
 
   const previewPrefs = {
     ...(preferences || {}),
@@ -634,7 +676,142 @@ export function SettingsPage() {
             </div>
           )}
 
-          {['interface', 'social', 'coach', 'notifications', 'membership', 'accessibility'].includes(section) && (
+          {section === 'coach' && (
+            <div style={{ display: 'grid', gap: '1.25rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <h2 style={{ margin: '0 0 0.25rem' }}>Coach</h2>
+                  <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                    Choose a Coach to guide you through games and features.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  aria-label={coachVoice ? 'Mute coach voice' : 'Unmute coach voice'}
+                  onClick={() => {
+                    const next = !coachVoice;
+                    setCoachVoice(next);
+                    if (!next && typeof window !== 'undefined' && window.speechSynthesis) {
+                      window.speechSynthesis.cancel();
+                    }
+                    updateCoachPref({ coach_voice: next }, next ? selectedCoach : null);
+                  }}
+                >
+                  {coachVoice ? '🔊' : '🔇'}
+                </button>
+              </div>
+
+              {selectedCoach && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                  <CoachAvatar color={selectedCoach.avatar_color} name={selectedCoach.name} mood="happy" size={76} />
+                  <div
+                    style={{
+                      flex: 1,
+                      minWidth: 220,
+                      background: '#fff',
+                      color: '#1e1e1e',
+                      padding: '0.85rem 1rem',
+                      borderRadius: 10,
+                      fontWeight: 500,
+                    }}
+                  >
+                    {selectedCoach.intro_quote}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.75rem' }}>
+                {coaches.map((c) => {
+                  const isSelected = Number(coachId) === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setCoachId(c.id);
+                        updateCoachPref({ coach_id: c.id }, c);
+                      }}
+                      style={{
+                        display: 'grid',
+                        justifyItems: 'center',
+                        gap: '0.35rem',
+                        padding: '0.6rem',
+                        borderRadius: 10,
+                        border: isSelected ? '2px solid #81b64c' : '2px solid transparent',
+                        background: 'var(--bg-surface-2)',
+                        color: isSelected ? '#81b64c' : 'var(--text-primary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <CoachAvatar color={c.avatar_color} name={c.name} mood="neutral" size={64} />
+                      <strong style={{ fontSize: '0.9rem' }}>{c.name}</strong>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{c.specialty}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'grid', gap: '0.65rem', borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
+                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>General</h3>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Enable Coach</div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Coach is always enabled</div>
+                  </div>
+                  <input type="checkbox" checked disabled aria-label="Enable Coach" />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: 0.6 }}>
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Reminders (Coming soon)</div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Coach will remind you to practice</div>
+                  </div>
+                  <input type="checkbox" checked={false} disabled aria-label="Reminders" />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <label htmlFor="coach-voice" style={{ fontWeight: 600, display: 'block' }}>Voice</label>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Coach will speak out loud using browser speech</span>
+                  </div>
+                  <input
+                    id="coach-voice"
+                    type="checkbox"
+                    checked={coachVoice}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setCoachVoice(next);
+                      updateCoachPref({ coach_voice: next }, next ? selectedCoach : null);
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: 0.6 }}>
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Skills (Coming soon)</div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Coach will highlight skills and areas of improvement</div>
+                  </div>
+                  <input type="checkbox" checked={false} disabled aria-label="Skills" />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <label htmlFor="coach-autosave" style={{ fontWeight: 600, display: 'block' }}>Auto-Save Coach Games</label>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Coach games will auto-save to your game history</span>
+                  </div>
+                  <input
+                    id="coach-autosave"
+                    type="checkbox"
+                    checked={coachAutosave}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setCoachAutosave(next);
+                      updateCoachPref({ coach_autosave: next });
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {['interface', 'social', 'notifications', 'membership', 'accessibility'].includes(section) && (
             <div>
               <h2 style={{ margin: '0 0 0.5rem' }}>
                 {SETTINGS_SECTIONS.find((s) => s.key === section)?.label}

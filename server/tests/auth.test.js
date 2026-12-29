@@ -465,4 +465,38 @@ describe('Auth & Users API', () => {
     expect(cookieFalse).toMatch(/HttpOnly/i);
     expect(cookieFalse).toMatch(/SameSite=Lax/i);
   });
+
+  it('lists 8 coaches and persists coach_id, coach_voice, coach_autosave across logout/login', async () => {
+    const listRes = await request(app).get('/api/users/coaches');
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.coaches).toHaveLength(8);
+
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'coachuser',
+      email: 'coachuser@example.com',
+      password: 'Password1',
+    });
+    const sid = extractSid(reg);
+
+    const patch = await request(app)
+      .patch('/api/users/me/preferences')
+      .set('Cookie', [`sid=${sid}`])
+      .send({ coach_id: 4, coach_voice: false, coach_autosave: false });
+    expect(patch.status).toBe(200);
+    expect(patch.body.preferences.coach_id).toBe(4);
+    expect(patch.body.preferences.coach_voice).toBe(0);
+    expect(patch.body.preferences.coach_autosave).toBe(0);
+
+    await request(app).post('/api/auth/logout').set('Cookie', [`sid=${sid}`]);
+    const login = await request(app).post('/api/auth/login').send({
+      usernameOrEmail: 'coachuser',
+      password: 'Password1',
+    });
+    const sid2 = extractSid(login);
+    const me = await request(app).get('/api/users/me').set('Cookie', [`sid=${sid2}`]);
+    expect(me.status).toBe(200);
+    expect(me.body.preferences.coach_id).toBe(4);
+    expect(me.body.preferences.coach_voice).toBe(0);
+    expect(me.body.preferences.coach_autosave).toBe(0);
+  });
 });
