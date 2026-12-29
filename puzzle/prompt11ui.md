@@ -1,0 +1,1 @@
+![daily puzzle ui](image-1.png)

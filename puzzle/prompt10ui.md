@@ -1,0 +1,1 @@
+![puzzle level and sidebar](image.png)

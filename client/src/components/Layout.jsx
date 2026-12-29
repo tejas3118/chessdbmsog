@@ -229,9 +229,9 @@ export function Layout() {
         items: [
           { label: 'Puzzles', to: '/puzzles', icon: 'puzzles' },
           { label: 'Daily Puzzle', to: '/puzzles/daily', icon: 'daily' },
-          { label: 'Puzzle Rush', disabled: true, icon: 'puzzles' },
+          { label: 'Puzzle Rush', to: '/puzzles/rush', icon: 'puzzles' },
           { label: 'Puzzle Battle', disabled: true, icon: 'puzzles' },
-          { label: 'Custom Puzzles', disabled: true, icon: 'puzzles' },
+          { label: 'Custom Puzzles', to: '/puzzles/custom', icon: 'puzzles' },
         ],
       },
       {

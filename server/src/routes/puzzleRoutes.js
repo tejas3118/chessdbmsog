@@ -48,6 +48,18 @@ export function createPuzzleRoutes({ puzzleService, authMiddleware }) {
     }
   });
 
+  router.get('/:id', authMiddleware.optionalAuth, (req, res, next) => {
+    try {
+      const data = puzzleService.getById(req.params.id);
+      if (!data) {
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Puzzle not found.' } });
+      }
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.post('/:id/hint', authMiddleware.optionalAuth, (req, res, next) => {
     try {
       const data = puzzleService.requestHint({

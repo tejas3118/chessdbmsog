@@ -63,6 +63,12 @@ export function createPuzzleService({ puzzleRepo, userRepo }) {
   }
 
   return {
+    getById(id) {
+      const puzzle = puzzleRepository.findById(id);
+      if (!puzzle) return null;
+      return { puzzle: serializePuzzle(puzzle) };
+    },
+
     getNext({ userId, sessionKey }) {
       let rating = 1200;
       if (userId) {

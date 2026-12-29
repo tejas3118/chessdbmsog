@@ -18,6 +18,10 @@ import { PlayComputerPage } from './pages/PlayComputerPage.jsx';
 import { PlayLandingPage } from './pages/PlayLandingPage.jsx';
 import { PlayPage } from './pages/PlayPage.jsx';
 import { ProfilePage } from './pages/ProfilePage.jsx';
+import { PuzzleLevelsPage } from './pages/PuzzleLevelsPage.jsx';
+import { PuzzleDailySetPage } from './pages/PuzzleDailySetPage.jsx';
+import { PuzzleRushPage } from './pages/PuzzleRushPage.jsx';
+import { PuzzleCustomPage } from './pages/PuzzleCustomPage.jsx';
 import { PuzzlesPage } from './pages/PuzzlesPage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ReplayPage } from './pages/ReplayPage.jsx';
@@ -78,8 +82,11 @@ export function App() {
           <Route path="/game/:id/review" element={<GameReviewPage />} />
           <Route path="/games/archive" element={<ArchivePage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
-          <Route path="/puzzles" element={<PuzzlesPage mode="rated" />} />
-          <Route path="/puzzles/daily" element={<PuzzlesPage mode="daily" />} />
+          <Route path="/puzzles" element={<PuzzleLevelsPage />} />
+          <Route path="/puzzles/daily" element={<PuzzleDailySetPage />} />
+          <Route path="/puzzles/rush" element={<PuzzleRushPage />} />
+          <Route path="/puzzles/custom" element={<PuzzleCustomPage />} />
+          <Route path="/puzzles/rated" element={<PuzzlesPage mode="rated" />} />
           <Route path="/clubs" element={<ClubsPage />} />
           <Route path="/club/:slug" element={<ClubDetailPage />} />
           <Route path="/analysis" element={<AnalysisPage />} />
