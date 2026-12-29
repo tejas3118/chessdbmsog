@@ -70,7 +70,9 @@ From the root, replace the path below with the extracted CSV path.
 ```powershell
 npm --prefix server run puzzles:import -- "C:\path\to\lichess_db_puzzle.csv" 20000
 npm --prefix server run puzzles:daily
+npm --prefix server run puzzles:seed
 ```
+To export your local puzzles to `seed/puzzles.csv`, run `npm --prefix server run puzzles:export`.
 
 ## Checks and demonstrations
 

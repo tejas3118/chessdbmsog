@@ -18,6 +18,8 @@
     "docs:check-map": "node scripts/check-map.js",
     "puzzles:import": "node scripts/import-puzzles.js",
     "puzzles:daily": "node scripts/assign-daily.js",
+    "puzzles:export": "node scripts/export-puzzles.js",
+    "puzzles:seed": "node scripts/seed-puzzles.js",
     "test": "vitest run"
   },
   "dependencies": {
@@ -29,6 +31,7 @@
     "dotenv": "^16.4.7",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
+    "fzstd": "^0.1.1",
     "helmet": "^8.3.1",
     "socket.io": "^4.8.4",
     "xlsx": "^0.18.5",

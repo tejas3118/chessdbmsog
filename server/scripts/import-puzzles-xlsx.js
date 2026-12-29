@@ -1,7 +1,9 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import XLSX from 'xlsx';
+import { Decompress } from 'fzstd';
 import { Chess } from 'chess.js';
 import { getDb, closeDb } from '../src/db/connection.js';
 
@@ -16,7 +18,6 @@ const REQUIRED_HEADERS = [
   'Themes',
   'GameUrl',
   'OpeningTags',
-  'DailyDate',
 ];
 
 function parseCsvLine(line) {
@@ -57,7 +58,6 @@ function parseDailyDate(raw) {
       const d = new Date(num);
       return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
     }
-    // Excel serial date
     const d = new Date(Math.round((num - 25569) * 86400 * 1000));
     return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
   }
@@ -81,49 +81,47 @@ function validateAndReplayMoves(fen, moves) {
   }
 }
 
+function getBand(rating) {
+  if (rating < 1000) return 0;
+  if (rating <= 1399) return 1;
+  if (rating <= 1799) return 2;
+  if (rating <= 2199) return 3;
+  return 4;
+}
+
 function parseArgs() {
-  const idx = process.argv.indexOf('--file');
-  if (idx !== -1 && process.argv[idx + 1]) {
-    return path.resolve(process.argv[idx + 1]);
-  }
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(__dirname, '../data/lichess_sample_100.csv.xlsx');
+  const fIdx = process.argv.indexOf('--file');
+  const lIdx = process.argv.indexOf('--limit');
+  const limit = lIdx !== -1 && process.argv[lIdx + 1] ? Number(process.argv[lIdx + 1]) : null;
+
+  let filePath;
+  if (fIdx !== -1 && process.argv[fIdx + 1]) {
+    filePath = path.resolve(process.argv[fIdx + 1]);
+  } else {
+    const csv = path.resolve(__dirname, '../data/lichess_db_puzzle.csv');
+    const zst = path.resolve(__dirname, '../data/lichess_db_puzzle.csv.zst');
+    filePath = fs.existsSync(csv) ? csv : zst;
+  }
+  return { filePath, limit };
+}
+
+function detectFileType(filePath) {
+  const fd = fs.openSync(filePath, 'r');
+  const buf = Buffer.alloc(4);
+  fs.readSync(fd, buf, 0, 4, 0);
+  fs.closeSync(fd);
+  if (buf[0] === 0x28 && buf[1] === 0xb5 && buf[2] === 0x2f && buf[3] === 0xfd) return 'zstd';
+  if ((buf[0] & 0xf0) === 0x50 && buf[1] === 0x2a && buf[2] === 0x4d && buf[3] === 0x18) return 'zstd';
+  if (buf[0] === 0x50 && buf[1] === 0x4b) return 'xlsx';
+  return 'csv';
 }
 
 async function main() {
-  const filePath = parseArgs();
-  const wb = XLSX.readFile(filePath, { cellDates: true });
-  const sheetName = wb.SheetNames[0];
-  const sheet = wb.Sheets[sheetName];
-  let rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-
-  if (rows.length === 0) {
-    console.error('Empty worksheet.');
-    process.exit(1);
-  }
-
-  // If each row is one comma-joined string in column A, parse as CSV
-  const isSingleColCsv =
-    rows[0].length === 1 ||
-    (typeof rows[0][0] === 'string' && rows[0][0].includes(',') && rows[0].slice(1).every((c) => c === ''));
-  if (isSingleColCsv) {
-    rows = rows
-      .filter((r) => String(r[0] ?? '').trim() !== '')
-      .map((r) => parseCsvLine(String(r[0])));
-  }
-
-  const headers = rows[0].map((h) => String(h).trim());
-  const colIdx = {};
-  for (const h of REQUIRED_HEADERS) {
-    const idx = headers.indexOf(h);
-    if (idx === -1) {
-      console.error(`Missing required header: ${h}`);
-      process.exit(1);
-    }
-    colIdx[h] = idx;
-  }
-
+  const { filePath, limit } = parseArgs();
+  const fileType = detectFileType(filePath);
   const db = await getDb();
+
   const checkExisting = db.prepare('SELECT id FROM puzzles WHERE id = ?');
   const upsertPuzzle = db.prepare(`
     INSERT INTO puzzles (id, fen, moves_uci, rating, rating_deviation, popularity, nb_plays, daily_date, game_url, opening_tags)
@@ -135,7 +133,7 @@ async function main() {
       rating_deviation = excluded.rating_deviation,
       popularity = excluded.popularity,
       nb_plays = excluded.nb_plays,
-      daily_date = excluded.daily_date,
+      daily_date = COALESCE(excluded.daily_date, puzzles.daily_date),
       game_url = excluded.game_url,
       opening_tags = excluded.opening_tags
   `);
@@ -147,53 +145,101 @@ async function main() {
   let inserted = 0;
   let updated = 0;
   let skipped = 0;
+  let colIdx = null;
+  const bandCap = limit ? Math.ceil(limit / 5) : Infinity;
+  const bandCounts = [0, 0, 0, 0, 0];
+  let batch = [];
 
-  const tx = db.transaction(() => {
-    for (let i = 1; i < rows.length; i += 1) {
-      const r = rows[i];
-      const rowNum = i + 1;
-      const get = (name) => String(r[colIdx[name]] ?? '').trim();
-
-      const id = get('PuzzleId');
-      if (!/^[A-Za-z0-9]{5}$/.test(id)) {
-        console.log(`Skipped row ${rowNum} (${id || 'empty'}): Invalid PuzzleId`);
-        skipped += 1;
-        continue;
+  const flushBatch = db.transaction((items) => {
+    for (const item of items) {
+      const existed = Boolean(checkExisting.get(item.id));
+      upsertPuzzle.run(item.row);
+      clearThemes.run(item.id);
+      for (const t of item.themes) {
+        insertTheme.run(t);
+        const row = getThemeId.get(t);
+        if (row) linkTheme.run(item.id, row.id);
       }
+      if (existed) updated += 1;
+      else inserted += 1;
+    }
+  });
 
-      const fen = get('FEN');
-      const movesStr = get('Moves');
-      const moves = movesStr ? movesStr.split(/\s+/) : [];
-      if (!fen || moves.length < 2) {
-        console.log(`Skipped row ${rowNum} (${id}): Missing FEN or fewer than 2 moves`);
-        skipped += 1;
-        continue;
+  const processRow = (r, rowNum, enforceBands) => {
+    if (!colIdx) {
+      const headers = r.map((h) => String(h).trim());
+      if (headers.includes('PuzzleId')) {
+        colIdx = {};
+        for (const h of REQUIRED_HEADERS) {
+          const idx = headers.indexOf(h);
+          if (idx === -1) {
+            throw new Error(`Missing required header: ${h}`);
+          }
+          colIdx[h] = idx;
+        }
+        const dIdx = headers.indexOf('DailyDate');
+        if (dIdx !== -1) colIdx.DailyDate = dIdx;
+        return false;
       }
+      // Headerless Lichess CSV: positional columns
+      colIdx = {};
+      REQUIRED_HEADERS.forEach((h, idx) => {
+        colIdx[h] = idx;
+      });
+    }
 
-      const rating = Number(get('Rating'));
-      const ratingDev = Number(get('RatingDeviation'));
-      const popularity = Number(get('Popularity'));
-      const nbPlays = Number(get('NbPlays'));
-      if (![rating, ratingDev, popularity, nbPlays].every(Number.isFinite)) {
-        console.log(`Skipped row ${rowNum} (${id}): Non-numeric rating/count`);
-        skipped += 1;
-        continue;
-      }
+    if (limit && inserted + updated + batch.length >= limit) return true;
 
-      const moveErr = validateAndReplayMoves(fen, moves);
-      if (moveErr) {
-        console.log(`Skipped row ${rowNum} (${id}): ${moveErr}`);
-        skipped += 1;
-        continue;
-      }
+    const get = (name) => (colIdx[name] !== undefined ? String(r[colIdx[name]] ?? '').trim() : '');
+    const id = get('PuzzleId');
+    if (!/^[A-Za-z0-9]{5}$/.test(id)) {
+      skipped += 1;
+      return false;
+    }
 
-      const themes = get('Themes') ? get('Themes').split(/\s+/) : [];
-      const openingTags = get('OpeningTags') ? get('OpeningTags').split(/\s+/) : [];
-      const gameUrl = get('GameUrl') || null;
-      const dailyDate = parseDailyDate(r[colIdx.DailyDate]);
+    const rating = Number(get('Rating'));
+    const ratingDev = Number(get('RatingDeviation'));
+    const popularity = Number(get('Popularity'));
+    const nbPlays = Number(get('NbPlays'));
+    if (![rating, ratingDev, popularity, nbPlays].every(Number.isFinite)) {
+      skipped += 1;
+      return false;
+    }
 
-      const existed = Boolean(checkExisting.get(id));
-      upsertPuzzle.run({
+    if (enforceBands) {
+      if (popularity < 80 || nbPlays < 500) return false;
+      const band = getBand(rating);
+      if (bandCounts[band] >= bandCap) return false;
+    }
+
+    const fen = get('FEN');
+    const movesStr = get('Moves');
+    const moves = movesStr ? movesStr.split(/\s+/) : [];
+    if (!fen || moves.length < 2) {
+      skipped += 1;
+      return false;
+    }
+
+    const moveErr = validateAndReplayMoves(fen, moves);
+    if (moveErr) {
+      console.log(`Skipped row ${rowNum} (${id}): ${moveErr}`);
+      skipped += 1;
+      return false;
+    }
+
+    if (enforceBands) {
+      bandCounts[getBand(rating)] += 1;
+    }
+
+    const themes = get('Themes') ? get('Themes').split(/\s+/) : [];
+    const openingTags = get('OpeningTags') ? get('OpeningTags').split(/\s+/) : [];
+    const gameUrl = get('GameUrl') || null;
+    const dailyDate = colIdx.DailyDate !== undefined ? parseDailyDate(r[colIdx.DailyDate]) : null;
+
+    batch.push({
+      id,
+      themes,
+      row: {
         id,
         fen,
         moves_uci: moves.join(' '),
@@ -204,23 +250,103 @@ async function main() {
         daily_date: dailyDate,
         game_url: gameUrl,
         opening_tags: JSON.stringify(openingTags),
-      });
+      },
+    });
 
-      clearThemes.run(id);
-      for (const t of themes) {
-        insertTheme.run(t);
-        const row = getThemeId.get(t);
-        if (row) linkTheme.run(id, row.id);
+    if (batch.length >= 1000) {
+      flushBatch(batch);
+      batch = [];
+    }
+
+    return Boolean(limit && inserted + updated + batch.length >= limit);
+  };
+
+  if (fileType === 'xlsx') {
+    const wb = XLSX.readFile(filePath, { cellDates: true });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    let rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    const isSingleColCsv =
+      rows.length > 0 &&
+      (rows[0].length === 1 ||
+        (typeof rows[0][0] === 'string' && rows[0][0].includes(',') && rows[0].slice(1).every((c) => c === '')));
+    if (isSingleColCsv) {
+      rows = rows.filter((r) => String(r[0] ?? '').trim() !== '').map((r) => parseCsvLine(String(r[0])));
+    }
+    for (let i = 0; i < rows.length; i += 1) {
+      if (processRow(rows[i], i + 1, false)) break;
+    }
+  } else {
+    await new Promise((resolve, reject) => {
+      const stream = fs.createReadStream(filePath, { highWaterMark: 64 * 1024 });
+      const decoder = new TextDecoder('utf-8');
+      let leftover = '';
+      let rowNum = 0;
+      let done = false;
+
+      const handleText = (text) => {
+        if (done) return;
+        const data = leftover + text;
+        const lines = data.split(/\r?\n/);
+        leftover = lines.pop() ?? '';
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          rowNum += 1;
+          if (processRow(parseCsvLine(line), rowNum, true)) {
+            done = true;
+            stream.destroy();
+            resolve();
+            return;
+          }
+        }
+      };
+
+      if (fileType === 'zstd') {
+        const zstd = new Decompress((chunk) => {
+          handleText(decoder.decode(chunk, { stream: true }));
+        });
+        stream.on('data', (chunk) => {
+          if (!done) zstd.push(new Uint8Array(chunk));
+        });
+        stream.on('end', () => {
+          if (!done) {
+            zstd.push(new Uint8Array(0), true);
+            if (leftover.trim()) {
+              rowNum += 1;
+              processRow(parseCsvLine(leftover), rowNum, true);
+            }
+            resolve();
+          }
+        });
+      } else {
+        stream.on('data', (chunk) => handleText(decoder.decode(chunk, { stream: true })));
+        stream.on('end', () => {
+          if (!done) {
+            if (leftover.trim()) {
+              rowNum += 1;
+              processRow(parseCsvLine(leftover), rowNum, true);
+            }
+            resolve();
+          }
+        });
       }
 
-      if (existed) updated += 1;
-      else inserted += 1;
-    }
-  });
+      stream.on('close', () => {
+        if (done) resolve();
+      });
+      stream.on('error', reject);
+    });
+  }
 
-  tx();
+  if (batch.length > 0) {
+    flushBatch(batch);
+    batch = [];
+  }
+
   closeDb();
-  console.log(`Done. inserted=${inserted}, updated=${updated}, skipped=${skipped}`);
+  console.log(`Done. inserted=${inserted}, updated=${updated}, skipped=${skipped}, bands=${JSON.stringify(bandCounts)}`);
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
