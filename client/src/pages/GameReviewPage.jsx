@@ -82,7 +82,7 @@ export function GameReviewPage() {
         if (chess.isGameOver()) {
           entry = { cp: chess.isCheckmate() ? null : 0, mate: chess.isCheckmate() ? (chess.turn() === 'w' ? -1 : 1) : null, bestmove: null };
         } else {
-          const result = await engine.evaluate({ fen, depth: 12, multiPv: 1 });
+          const result = await engine.evaluate({ fen, depth: 14, multiPv: 1 });
           if (job.current !== engine) return;
           const line = result.lines[0];
           if (!line) throw new Error('Engine returned no evaluation.');

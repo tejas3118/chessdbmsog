@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import { apiFetch } from '../api/client.js';
+import { EvalBar } from '../components/chess/EvalBar.jsx';
+import { useEvalBar } from '../hooks/useEvalBar.js';
 
 export function OpeningsPage() {
   const [search, setSearch] = useState('');
@@ -12,6 +14,10 @@ export function OpeningsPage() {
   const [ply, setPly] = useState(0);
   const [autoplay, setAutoplay] = useState(false);
   const [branches, setBranches] = useState([]);
+  const [evalOn, setEvalOn] = useState(true);
+  const [bestMoveArrow, setBestMoveArrow] = useState([]);
+  const [bestLine, setBestLine] = useState('');
+  const [tryFen, setTryFen] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -74,6 +80,8 @@ export function OpeningsPage() {
       if (e.target.tagName === 'INPUT') return;
       if (e.key === 'ArrowLeft') setPly((p) => Math.max(0, p - 1));
       if (e.key === 'ArrowRight') setPly((p) => Math.min(maxPly, p + 1));
+      if (e.key === 'ArrowUp') setPly(0);
+      if (e.key === 'ArrowDown') setPly(maxPly);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -86,7 +94,8 @@ export function OpeningsPage() {
     );
   }, [ply, ucis]);
 
-  const currentFen = fens[Math.min(ply, fens.length - 1)];
+  const currentFen = tryFen || fens[Math.min(ply, fens.length - 1)];
+  const evalState = useEvalBar(currentFen, Boolean(selectedFamily) && evalOn);
 
   return (
     <div className="dash-stack">
@@ -133,15 +142,33 @@ export function OpeningsPage() {
               else if (e.deltaY < 0) setPly((p) => Math.max(0, p - 1));
             }}
           >
-            <div className="play-landing-board">
-              <Chessboard
-                id="opening-viewer-board"
-                position={currentFen}
-                arePiecesDraggable={false}
-                showBoardNotation={true}
-                customLightSquareStyle={{ backgroundColor: '#ebecd0' }}
-                customDarkSquareStyle={{ backgroundColor: '#779556' }}
-              />
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'stretch' }}>
+              <EvalBar scoreCp={evalState.scoreCp} mate={evalState.mate} orientation="white" />
+              <div className="play-landing-board" style={{ flex: 1 }}>
+                <Chessboard
+                  id="opening-viewer-board"
+                  position={currentFen}
+                  arePiecesDraggable={true}
+                  onPieceDrop={(from, to) => {
+                    try {
+                      const c = new Chess(currentFen);
+                      const m = c.move({ from, to, promotion: 'q' });
+                      if (!m) return false;
+                      setAutoplay(false);
+                      setBestMoveArrow([]);
+                      setBestLine('');
+                      setTryFen(c.fen());
+                      return true;
+                    } catch {
+                      return false;
+                    }
+                  }}
+                  customArrows={bestMoveArrow}
+                  showBoardNotation={true}
+                  customLightSquareStyle={{ backgroundColor: '#ebecd0' }}
+                  customDarkSquareStyle={{ backgroundColor: '#779556' }}
+                />
+              </div>
             </div>
 
             <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -152,6 +179,41 @@ export function OpeningsPage() {
               <button type="button" className={`btn ${autoplay ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setAutoplay((a) => !a)}>
                 {autoplay ? 'Pause' : 'Autoplay'}
               </button>
+              <button type="button" className={`btn ${evalOn ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setEvalOn((v) => !v)}>
+                Eval {evalOn ? 'On' : 'Off'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={async () => {
+                  const { createStockfishEngine } = await import('../engine/stockfish.js');
+                  const eng = createStockfishEngine();
+                  try {
+                    const res = await eng.evaluatePosition(currentFen, { depth: 12 });
+                    if (res?.bestMove && res.bestMove.length >= 4) {
+                      setBestMoveArrow([[res.bestMove.slice(0, 2), res.bestMove.slice(2, 4), '#81b64c']]);
+                      setBestLine(res.pv || res.bestMove);
+                    }
+                  } finally {
+                    eng.terminate();
+                  }
+                }}
+              >
+                Show best move
+              </button>
+              {tryFen && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setTryFen(null);
+                    setBestMoveArrow([]);
+                    setBestLine('');
+                  }}
+                >
+                  Return to game
+                </button>
+              )}
             </div>
           </div>
 
@@ -198,6 +260,12 @@ export function OpeningsPage() {
                 </button>
               ))}
             </div>
+
+            {bestLine && (
+              <div className="speech-bubble" style={{ fontSize: '0.82rem' }}>
+                Best line: <strong>{bestLine}</strong>
+              </div>
+            )}
 
             {branches.length > 0 && (
               <div style={{ display: 'grid', gap: '0.35rem', borderTop: '1px solid var(--border)', paddingTop: '0.6rem' }}>
