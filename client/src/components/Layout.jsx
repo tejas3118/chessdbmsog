@@ -242,7 +242,7 @@ export function Layout() {
         items: [
           { label: 'Lessons', disabled: true, icon: 'learn' },
           { label: 'Play Coach', to: '/play/coach', icon: 'learn' },
-          { label: 'Openings', disabled: true, icon: 'learn' },
+          { label: 'Openings', to: '/learn/openings', icon: 'learn' },
         ],
       },
       {
@@ -263,8 +263,11 @@ export function Layout() {
         key: 'watch',
         label: 'Watch',
         icon: 'watch',
-        matchPaths: [],
-        items: [{ label: 'Live Games', disabled: true, icon: 'watch' }],
+        matchPaths: ['/watch'],
+        items: [
+          { label: 'Videos', to: '/watch/videos', icon: 'watch' },
+          { label: 'Live Games', disabled: true, icon: 'watch' },
+        ],
       },
       {
         key: 'community',

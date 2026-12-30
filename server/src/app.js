@@ -36,6 +36,8 @@ import { createMessageRoutes } from './routes/messageRoutes.js';
 import { createNotificationRoutes } from './routes/notificationRoutes.js';
 import { createPuzzleRoutes } from './routes/puzzleRoutes.js';
 import { createPuzzleModesRoutes } from './routes/puzzleModesRoutes.js';
+import { createLessonRoutes } from './routes/lessonRoutes.js';
+import { createOpeningRoutes } from './routes/openingRoutes.js';
 import { createAuthService } from './services/authService.js';
 import { createUserService } from './services/userService.js';
 import { createGameService } from './services/gameService.js';
@@ -196,6 +198,8 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     '/api/messages',
     createMessageRoutes({ socialService, authMiddleware, messageLimiter })
   );
+  app.use('/api/lessons', createLessonRoutes({ db, authMiddleware }));
+  app.use('/api/openings', createOpeningRoutes({ db }));
   app.use('/api/puzzles', createPuzzleModesRoutes({ db, authMiddleware }));
   app.use(
     '/api/puzzles',
