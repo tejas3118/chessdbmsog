@@ -12,6 +12,10 @@
   "dependencies": {
     "@dicebear/collection": "^9.4.3",
     "@dicebear/core": "^9.4.3",
+    "@tiptap/extension-link": "^3.35.3",
+    "@tiptap/extension-underline": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "chess.js": "^1.4.0",
     "flag-icons": "^7.10.0",
     "react": "^18.3.1",

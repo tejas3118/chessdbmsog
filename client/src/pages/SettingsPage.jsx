@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { CoachAvatar } from '../components/CoachAvatar.jsx';
+import { ProfileSection } from '../components/settings/ProfileSection.jsx';
 import { GameBoard } from '../components/chess/GameBoard.jsx';
 import { BOARD_THEMES, LEGACY_BOARD_KEYS } from '../chess/boardThemes.js';
 import { PIECE_SETS, PIECE_CREDITS, pieceImageUrl, resolvePieceSet } from '../chess/pieceSets.jsx';
@@ -736,24 +737,7 @@ export function SettingsPage() {
           )}
 
           {section === 'profile' && (
-            <form onSubmit={saveProfile} style={{ display: 'grid', gap: '0.75rem' }}>
-              <h2 style={{ margin: 0 }}>Profile</h2>
-              <div className="form-group">
-                <label htmlFor="prof-display">Display Name</label>
-                <input id="prof-display" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={50} required />
-              </div>
-              <div className="form-group">
-                <label htmlFor="prof-country">Country Code (2-letter, e.g. US, IN)</label>
-                <input id="prof-country" value={countryCode} onChange={(e) => setCountryCode(e.target.value)} maxLength={2} />
-              </div>
-              <div className="form-group">
-                <label htmlFor="prof-bio">Bio</label>
-                <textarea id="prof-bio" rows={3} maxLength={500} value={bio} onChange={(e) => setBio(e.target.value)} />
-              </div>
-              <div>
-                <button type="submit" className="btn btn-primary">Save Profile</button>
-              </div>
-            </form>
+            <ProfileSection user={user} refreshMe={refreshMe} onNotice={setNotice} />
           )}
 
           {section === 'account' && (
