@@ -1,0 +1,9 @@
+ALTER TABLE users ADD COLUMN first_name TEXT;
+ALTER TABLE users ADD COLUMN last_name TEXT;
+ALTER TABLE users ADD COLUMN location TEXT;
+ALTER TABLE users ADD COLUMN language TEXT;
+ALTER TABLE users ADD COLUMN content_language TEXT;
+ALTER TABLE users ADD COLUMN timezone TEXT;
+ALTER TABLE users ADD COLUMN otb_type TEXT;
+ALTER TABLE users ADD COLUMN otb_rating INTEGER;
+ALTER TABLE users ADD COLUMN about_me TEXT;

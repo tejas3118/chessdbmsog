@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import sanitizeHtml from 'sanitize-html';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/errors.js';
 
@@ -23,7 +24,18 @@ export function createUserService({ db, userRepo, sessionRepo, clubRepo = null }
     },
 
     updateProfile(userId, fields) {
-      const user = userRepo.updateProfile(userId, fields);
+      if (fields.username !== undefined && userRepo.isUsernameTaken(fields.username, userId)) {
+        throw new AppError(409, 'USERNAME_TAKEN', 'Username is already taken.');
+      }
+      const nextFields = { ...fields };
+      if (typeof nextFields.about_me === 'string') {
+        nextFields.about_me = sanitizeHtml(nextFields.about_me, {
+          allowedTags: ['b', 'i', 'em', 'strong', 'u', 'p', 'br', 'ul', 'ol', 'li', 'a'],
+          allowedAttributes: { a: ['href', 'target', 'rel'] },
+          allowedSchemes: ['http', 'https', 'mailto'],
+        });
+      }
+      const user = userRepo.updateProfile(userId, nextFields);
       return { user };
     },
 

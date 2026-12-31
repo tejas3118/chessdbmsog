@@ -1,6 +1,8 @@
 const SAFE_USER_COLS = `
   id, username, email, display_name, country_code, bio, title, role,
-  account_status, streak_days, profile_views, created_at, last_online_at
+  account_status, streak_days, profile_views, created_at, last_online_at,
+  first_name, last_name, location, language, content_language, timezone,
+  otb_type, otb_rating, avatar_url, about_me
 `;
 
 const PUBLIC_USER_COLS = `
@@ -136,13 +138,50 @@ export function createUserRepository(db) {
         .all(userId);
     },
 
+    isUsernameTaken(username, excludeUserId) {
+      return Boolean(
+        db
+          .prepare(`SELECT 1 FROM users WHERE LOWER(username) = LOWER(?) AND id != ?`)
+          .get(username, excludeUserId)
+      );
+    },
+
     updateProfile(userId, fields) {
+      const allowed = [
+        'username',
+        'display_name',
+        'country_code',
+        'bio',
+        'first_name',
+        'last_name',
+        'location',
+        'language',
+        'content_language',
+        'timezone',
+        'otb_type',
+        'otb_rating',
+        'avatar_url',
+        'about_me',
+      ];
+      const nextFields = { ...fields };
+      if (
+        (nextFields.first_name !== undefined || nextFields.last_name !== undefined) &&
+        nextFields.display_name === undefined
+      ) {
+        const current = this.findById(userId);
+        const first = (nextFields.first_name !== undefined ? nextFields.first_name : current?.first_name) || '';
+        const last = (nextFields.last_name !== undefined ? nextFields.last_name : current?.last_name) || '';
+        const combined = [first.trim(), last.trim()].filter(Boolean).join(' ').slice(0, 50);
+        if (combined) {
+          nextFields.display_name = combined;
+        }
+      }
       const sets = [];
       const values = [];
-      for (const col of ['display_name', 'country_code', 'bio']) {
-        if (fields[col] !== undefined) {
+      for (const col of allowed) {
+        if (nextFields[col] !== undefined) {
           sets.push(`${col} = ?`);
-          values.push(fields[col]);
+          values.push(nextFields[col]);
         }
       }
       if (sets.length > 0) {

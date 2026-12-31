@@ -499,4 +499,133 @@ describe('Auth & Users API', () => {
     expect(me.body.preferences.coach_voice).toBe(0);
     expect(me.body.preferences.coach_autosave).toBe(0);
   });
+
+  it('views and updates own profile details (012_profile_details), updates display_name from first/last name, and validates bio/otb_rating', async () => {
+    const unauth = await request(app).get('/api/users/me');
+    expect(unauth.status).toBe(401);
+
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'profdetails',
+      email: 'profdetails@example.com',
+      password: 'Password1',
+    });
+    const sid = extractSid(reg);
+
+    const badBio = await request(app)
+      .patch('/api/users/me')
+      .set('Cookie', [`sid=${sid}`])
+      .send({ bio: 'a'.repeat(51) });
+    expect(badBio.status).toBe(400);
+
+    const badOtb = await request(app)
+      .patch('/api/users/me')
+      .set('Cookie', [`sid=${sid}`])
+      .send({ otb_rating: 3501 });
+    expect(badOtb.status).toBe(400);
+
+    const patch = await request(app)
+      .patch('/api/users/me')
+      .set('Cookie', [`sid=${sid}`])
+      .send({
+        first_name: 'Ada',
+        last_name: 'Lovelace',
+        location: 'London',
+        language: 'English',
+        content_language: 'English',
+        timezone: 'Europe/London',
+        otb_type: 'FIDE',
+        otb_rating: 2150,
+        bio: 'Analytical engine',
+      });
+    expect(patch.status).toBe(200);
+    expect(patch.body.user.display_name).toBe('Ada Lovelace');
+    expect(patch.body.user.first_name).toBe('Ada');
+    expect(patch.body.user.last_name).toBe('Lovelace');
+    expect(patch.body.user.otb_rating).toBe(2150);
+
+    const me = await request(app).get('/api/users/me').set('Cookie', [`sid=${sid}`]);
+    expect(me.status).toBe(200);
+    expect(me.body.user.location).toBe('London');
+    expect(me.body.user.timezone).toBe('Europe/London');
+    expect(me.body.user.otb_type).toBe('FIDE');
+    expect(me.body.user.bio).toBe('Analytical engine');
+  });
+
+  it('allows changing own username with registration rules and rejects taken usernames case-insensitively', async () => {
+    await request(app).post('/api/auth/register').send({
+      username: 'TakenName',
+      email: 'taken@example.com',
+      password: 'Password1',
+    });
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'old_name',
+      email: 'oldname@example.com',
+      password: 'Password1',
+    });
+    const sid = extractSid(reg);
+
+    const invalid = await request(app)
+      .patch('/api/users/me')
+      .set('Cookie', [`sid=${sid}`])
+      .send({ username: 'ab' });
+    expect(invalid.status).toBe(400);
+
+    const taken = await request(app)
+      .patch('/api/users/me')
+      .set('Cookie', [`sid=${sid}`])
+      .send({ username: 'takenname' });
+    expect(taken.status).toBe(409);
+
+    const ok = await request(app)
+      .patch('/api/users/me')
+      .set('Cookie', [`sid=${sid}`])
+      .send({ username: 'new_name_1' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.user.username).toBe('new_name_1');
+  });
+
+  it('uploads a real PNG avatar, saves avatar_url, serves it under /api/uploads, and rejects non-images', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'avataruser',
+      email: 'avataruser@example.com',
+      password: 'Password1',
+    });
+    const sid = extractSid(reg);
+
+    const bad = await request(app)
+      .post('/api/users/me/avatar')
+      .set('Cookie', [`sid=${sid}`])
+      .attach('avatar', Buffer.from('not-an-image-at-all'), 'fake.png');
+    expect(bad.status).toBe(400);
+
+    const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const ok = await request(app)
+      .post('/api/users/me/avatar')
+      .set('Cookie', [`sid=${sid}`])
+      .attach('avatar', pngHeader, 'pic.png');
+    expect(ok.status).toBe(200);
+    expect(ok.body.avatar_url).toMatch(/^\/api\/uploads\/avatars\/[a-f0-9-]+\.png$/);
+    expect(ok.body.user.avatar_url).toBe(ok.body.avatar_url);
+
+    const served = await request(app).get(ok.body.avatar_url);
+    expect(served.status).toBe(200);
+  });
+
+  it('sanitizes about_me HTML to keep basic formatting and strip scripts/event handlers', async () => {
+    const reg = await request(app).post('/api/auth/register').send({
+      username: 'aboutmeuser',
+      email: 'aboutme@example.com',
+      password: 'Password1',
+    });
+    const sid = extractSid(reg);
+
+    const res = await request(app)
+      .patch('/api/users/me')
+      .set('Cookie', [`sid=${sid}`])
+      .send({
+        about_me: '<p>Hello <b>world</b><script>alert(1)</script><img src=x onerror=alert(2)></p>',
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.user.about_me).toBe('<p>Hello <b>world</b></p>');
+  });
 });

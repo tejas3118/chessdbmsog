@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -176,6 +178,8 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     '/api/auth',
     createAuthRoutes({ authService, authMiddleware, authLimiter })
   );
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  app.use('/api/uploads', express.static(path.resolve(__dirname, '../uploads')));
   app.use('/api/users', createUserRoutes({ userService, socialService, authMiddleware }));
   app.use(
     '/api/challenges',

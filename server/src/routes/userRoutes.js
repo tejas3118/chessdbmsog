@@ -1,13 +1,53 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
+import multer from 'multer';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { validateBody } from '../middleware/validate.js';
 import { synthesizeSpeech } from '../services/ttsService.js';
+import { AppError } from '../utils/errors.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const AVATARS_DIR = path.resolve(__dirname, '../../uploads/avatars');
+
+const uploadAvatar = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+});
+
+function detectImageExt(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return 'webp';
+  }
+  return null;
+}
 
 const updateProfileSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(3)
+    .max(20)
+    .regex(/^[A-Za-z0-9_]+$/, 'Username may only contain letters, numbers, and underscores')
+    .optional(),
   display_name: z.string().trim().min(1).max(50).optional(),
   country_code: z.string().trim().length(2).nullable().optional(),
-  bio: z.string().max(500).nullable().optional(),
+  bio: z.string().max(50).nullable().optional(),
+  first_name: z.string().trim().max(50).nullable().optional(),
+  last_name: z.string().trim().max(50).nullable().optional(),
+  location: z.string().trim().max(100).nullable().optional(),
+  language: z.string().trim().max(40).nullable().optional(),
+  content_language: z.string().trim().max(40).nullable().optional(),
+  timezone: z.string().trim().max(60).nullable().optional(),
+  otb_type: z.string().trim().max(40).nullable().optional(),
+  otb_rating: z.number().int().min(0).max(3500).nullable().optional(),
+  about_me: z.string().max(5000).nullable().optional(),
 });
 
 const updatePreferencesSchema = z.object({
@@ -106,6 +146,38 @@ export function createUserRoutes({ userService, socialService, authMiddleware })
       try {
         const data = userService.updateProfile(req.user.id, req.validatedBody);
         res.json(data);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/me/avatar',
+    authMiddleware.requireAuth,
+    (req, res, next) => {
+      uploadAvatar.single('avatar')(req, res, (err) => {
+        if (err) {
+          return next(new AppError(400, 'INVALID_UPLOAD', err.message || 'Invalid file upload.'));
+        }
+        return next();
+      });
+    },
+    (req, res, next) => {
+      try {
+        if (!req.file) {
+          throw new AppError(400, 'INVALID_UPLOAD', 'No image file provided.');
+        }
+        const ext = detectImageExt(req.file.buffer);
+        if (!ext) {
+          throw new AppError(400, 'INVALID_FILE_TYPE', 'Only real JPG, PNG, or WEBP images are allowed.');
+        }
+        fs.mkdirSync(AVATARS_DIR, { recursive: true });
+        const filename = `${crypto.randomUUID()}.${ext}`;
+        fs.writeFileSync(path.join(AVATARS_DIR, filename), req.file.buffer);
+        const avatarUrl = `/api/uploads/avatars/${filename}`;
+        const data = userService.updateProfile(req.user.id, { avatar_url: avatarUrl });
+        res.json({ avatar_url: avatarUrl, user: data.user });
       } catch (err) {
         next(err);
       }
