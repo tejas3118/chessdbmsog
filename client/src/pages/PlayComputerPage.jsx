@@ -13,7 +13,7 @@ import { PlayerCard } from '../components/chess/PlayerCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { createStockfishEngine } from '../engine/stockfish.js';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
-import { playChessSound } from '../utils/chessSounds.js';
+import { useChessSounds } from '../hooks/useChessSounds.js';
 import { validatePremove } from '../utils/gameplayPrefs.js';
 
 function BotAvatar({ name, elo }) {
@@ -61,8 +61,7 @@ export function PlayComputerPage() {
   const isCoachMode = searchParams.get('mode') === 'coach';
   const [coachLevel, setCoachLevel] = useState('Balanced');
   const [openGroups, setOpenGroups] = useState({});
-  const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
-  const soundVolume = preferences?.sound_volume ?? 80;
+  const { playSound, playMoveSound } = useChessSounds();
   const engineRef = useRef(null);
 
   // Lobby state
@@ -158,7 +157,7 @@ export function PlayComputerPage() {
       const result = flaggedColor === 'w' ? '0-1' : '1-0';
       setGameOver({ result, reason: 'timeout' });
       setModalDismissed(false);
-      playChessSound('end', soundEnabled, soundVolume);
+      playSound('end');
       apiFetch(`/api/games/${activeGame.id}/resign`, { method: 'POST' }).catch(() => {});
     };
     const id = setInterval(() => {
@@ -180,7 +179,7 @@ export function PlayComputerPage() {
       }
     }, 100);
     return () => clearInterval(id);
-  }, [activeGame, gameOver, derived.turn, selectedTcId, soundEnabled, soundVolume]);
+  }, [activeGame, gameOver, derived.turn, selectedTcId, playSound]);
 
   const requestBotReply = useCallback(
     async (gameObj, botObj, currentFen) => {
@@ -218,20 +217,17 @@ export function PlayComputerPage() {
           return next;
         });
 
+        playMoveSound(res.move, { opponent: true, gameOver: Boolean(res.gameOver) });
         if (res.gameOver) {
           setGameOver({ result: res.gameOver.result, reason: res.gameOver.termination });
           setBotReaction('Good game!');
           setModalDismissed(false);
-          playChessSound('end', soundEnabled, soundVolume);
         } else if (res.move.san?.includes('+')) {
           setBotReaction('Check!');
-          playChessSound('check', soundEnabled, soundVolume);
         } else if (res.move.san?.includes('x')) {
           setBotReaction('Nice trade.');
-          playChessSound('capture', soundEnabled, soundVolume);
         } else {
           setBotReaction('Your move.');
-          playChessSound('move', soundEnabled, soundVolume);
         }
       } catch (err) {
         setError(err.message || 'Bot move failed.');
@@ -239,7 +235,7 @@ export function PlayComputerPage() {
         setBotThinking(false);
       }
     },
-    [soundEnabled]
+    [playMoveSound]
   );
 
   const handleStart = async () => {
@@ -266,6 +262,7 @@ export function PlayComputerPage() {
       setOrientation(data.game.human_color === 'b' ? 'black' : 'white');
       setWhiteTimeMs(data.game.white_time_ms);
       setBlackTimeMs(data.game.black_time_ms);
+      playSound('start');
 
       // If human chose Black, bot makes the first move
       if (data.game.human_color === 'b') {
@@ -294,16 +291,12 @@ export function PlayComputerPage() {
           return next;
         });
 
+        playMoveSound(res.move, { gameOver: Boolean(res.gameOver) });
         if (res.gameOver) {
           setGameOver({ result: res.gameOver.result, reason: res.gameOver.termination });
           setModalDismissed(false);
-          playChessSound('end', soundEnabled, soundVolume);
           return;
         }
-
-        if (res.move.san?.includes('+')) playChessSound('check', soundEnabled, soundVolume);
-        else if (res.move.san?.includes('x')) playChessSound('capture', soundEnabled, soundVolume);
-        else playChessSound('move', soundEnabled, soundVolume);
 
         requestBotReply(activeGame, activeBot, res.fen);
       })
@@ -354,7 +347,7 @@ export function PlayComputerPage() {
       setGameOver({ result: res.result, reason: res.termination });
       setModalDismissed(false);
       setConfirmResign(false);
-      playChessSound('end', soundEnabled);
+      playSound('end');
     } catch (err) {
       setError(err.message || 'Could not resign.');
     }
@@ -650,7 +643,7 @@ export function PlayComputerPage() {
             readOnly={!canPlay}
             canPremove={Boolean(preferences?.allow_premoves) && !gameOver && !botThinking && derived.turn !== activeGame.human_color && viewPly === moves.length}
             premove={premove}
-            onPremove={(from, to) => setPremove({ from, to })}
+            onPremove={(from, to) => { setPremove({ from, to }); playSound('premove'); }}
             onCancelPremove={() => setPremove(null)}
             preferences={preferences}
             getLegalTargets={getLegalTargets}

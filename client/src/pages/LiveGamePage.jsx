@@ -11,7 +11,7 @@ import { PlayerCard } from '../components/chess/PlayerCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
 import { useGameSocket } from '../hooks/useGameSocket.js';
-import { playChessSound } from '../utils/chessSounds.js';
+import { useChessSounds } from '../hooks/useChessSounds.js';
 import { validatePremove } from '../utils/gameplayPrefs.js';
 
 export function LiveGamePage() {
@@ -19,8 +19,9 @@ export function LiveGamePage() {
   const gameId = Number(id);
   const navigate = useNavigate();
   const { user, preferences } = useAuth();
-  const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
-  const soundVolume = preferences?.sound_volume ?? 80;
+  const { playSound, playMoveSound } = useChessSounds();
+  const endingMoveRef = useRef(false);
+  const startedSoundRef = useRef(null);
 
   const [gameMeta, setGameMeta] = useState(null);
   const [moves, setMoves] = useState([]);
@@ -110,6 +111,10 @@ export function LiveGamePage() {
       if (g.status === 'active') {
         setStatus('active');
         setGameOver(null);
+        if (!loadedMoves.length && startedSoundRef.current !== gameId) {
+          startedSoundRef.current = gameId;
+          playSound('start');
+        }
       } else {
         setStatus(g.status);
         setGameOver({ result: g.result, reason: g.termination });
@@ -118,7 +123,7 @@ export function LiveGamePage() {
       setStatus('error');
       setErrorMsg(err.message || 'Game not found.');
     }
-  }, [gameId, user, syncClocks]);
+  }, [gameId, user, syncClocks, playSound]);
 
   useEffect(() => {
     loadGame();
@@ -172,13 +177,9 @@ export function LiveGamePage() {
       },
       'game:move': (data) => {
         if (data.gameId !== gameId) return;
-        if (data.san?.includes('#') || data.san?.includes('+')) {
-          playChessSound('check', soundEnabled, soundVolume);
-        } else if (data.san?.includes('x')) {
-          playChessSound('capture', soundEnabled, soundVolume);
-        } else {
-          playChessSound('move', soundEnabled, soundVolume);
-        }
+        const mover = data.fen?.split(' ')[1] === 'w' ? 'b' : 'w';
+        endingMoveRef.current = Boolean(data.gameOver);
+        playMoveSound(data, { opponent: mover !== myColor, gameOver: endingMoveRef.current });
       },
       'game:over': (data) => {
         if (data.gameId !== gameId) return;
@@ -188,7 +189,8 @@ export function LiveGamePage() {
         setDrawOfferedByOpp(false);
         setOppDisconnectSec(null);
         clockSyncRef.current.running = false;
-        playChessSound('end', soundEnabled, soundVolume);
+        if (!endingMoveRef.current) playSound('end');
+        endingMoveRef.current = false;
 
         if (data.ratingChanges && myColor) {
           const mine =
@@ -220,7 +222,7 @@ export function LiveGamePage() {
         }
       },
     }),
-    [gameId, myColor, soundEnabled, syncClocks, showToast, navigate]
+    [gameId, myColor, playSound, playMoveSound, syncClocks, showToast, navigate]
   );
 
   useGameSocket(socketHandlers);
@@ -458,7 +460,7 @@ export function LiveGamePage() {
             readOnly={!canPlay}
             canPremove={Boolean(preferences?.allow_premoves) && status === 'active' && Boolean(myColor) && derived.turn !== myColor && viewPly === moves.length}
             premove={premove}
-            onPremove={(from, to) => setPremove({ from, to })}
+            onPremove={(from, to) => { setPremove({ from, to }); playSound('premove'); }}
             onCancelPremove={() => setPremove(null)}
             preferences={preferences}
             getLegalTargets={getLegalTargets}

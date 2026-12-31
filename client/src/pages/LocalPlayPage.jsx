@@ -6,7 +6,7 @@ import { MoveList } from '../components/chess/MoveList.jsx';
 import { PlayerCard } from '../components/chess/PlayerCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useChessGame } from '../hooks/useChessGame.js';
-import { playChessSound } from '../utils/chessSounds.js';
+import { useChessSounds } from '../hooks/useChessSounds.js';
 
 const LOCAL_TIME_CONTROLS = [
   { id: 'none', label: 'No timer', baseMs: 0, incMs: 0 },
@@ -20,7 +20,7 @@ const LOCAL_TIME_CONTROLS = [
 export function LocalPlayPage() {
   const { preferences } = useAuth();
   const game = useChessGame();
-  const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
+  const { playSound, playMoveSound } = useChessSounds();
 
   const [selectedTc, setSelectedTc] = useState(LOCAL_TIME_CONTROLS[4]); // 10 min default
   const [whiteTimeMs, setWhiteTimeMs] = useState(LOCAL_TIME_CONTROLS[4].baseMs);
@@ -48,7 +48,7 @@ export function LocalPlayPage() {
           const next = Math.max(0, prev - delta);
           if (next === 0) {
             setTimeoutResult({ result: '0-1', reason: 'timeout' });
-            playChessSound('end', soundEnabled);
+            playSound('end');
           }
           return next;
         });
@@ -57,14 +57,14 @@ export function LocalPlayPage() {
           const next = Math.max(0, prev - delta);
           if (next === 0) {
             setTimeoutResult({ result: '1-0', reason: 'timeout' });
-            playChessSound('end', soundEnabled);
+            playSound('end');
           }
           return next;
         });
       }
     }, 100);
     return () => clearInterval(id);
-  }, [clockRunning, game.turn, soundEnabled]);
+  }, [clockRunning, game.turn, playSound]);
 
   const handleMove = (from, to, promotion) => {
     if (effectiveGameOver || !game.isLiveView) return false;
@@ -80,20 +80,13 @@ export function LocalPlayPage() {
       }
     }
 
-    if (res.snapshot.gameOver) {
-      playChessSound('end', soundEnabled);
-      setModalDismissed(false);
-    } else if (res.snapshot.isCheck) {
-      playChessSound('check', soundEnabled);
-    } else if (res.move.captured) {
-      playChessSound('capture', soundEnabled);
-    } else {
-      playChessSound('move', soundEnabled);
-    }
+    playMoveSound(res.move, { gameOver: Boolean(res.snapshot.gameOver) });
+    if (res.snapshot.gameOver) setModalDismissed(false);
     return true;
   };
 
   const handleNewGame = (nextTc) => {
+    playSound('start');
     const tc = nextTc && Number.isFinite(Number(nextTc.baseMs)) ? nextTc : selectedTc;
     const base = Number(tc.baseMs) || LOCAL_TIME_CONTROLS[4].baseMs;
     game.reset();

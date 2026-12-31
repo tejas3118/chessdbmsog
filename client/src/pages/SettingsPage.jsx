@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { CoachAvatar } from '../components/CoachAvatar.jsx';
 import { GameBoard } from '../components/chess/GameBoard.jsx';
 import { BOARD_THEMES, LEGACY_BOARD_KEYS } from '../chess/boardThemes.js';
-import { playChessSound } from '../utils/chessSounds.js';
+import { PIECE_SETS, PIECE_CREDITS, pieceImageUrl, resolvePieceSet } from '../chess/pieceSets.jsx';
+import { playChessSound, SOUND_EVENTS, SOUND_THEMES } from '../utils/chessSounds.js';
 import { speakCoachLine, stopCoachSpeech } from '../utils/coachSpeech.js';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -37,12 +38,6 @@ const REWARD_BOARDS = [
 ];
 
 const STANDARD_BOARD_KEYS = ['green', 'wood', 'tan', 'ice_blue', 'dark', 'blue', 'pink', 'purple'];
-
-const PIECE_SETS = [
-  { key: 'neo', label: 'Neo' },
-  { key: 'classic', label: 'Classic' },
-  { key: 'merida', label: 'Merida' },
-];
 
 function SwatchTile({ light, dark, texture, selected, locked, label, onClick }) {
   return (
@@ -127,6 +122,7 @@ export function SettingsPage() {
   const [searchQ, setSearchQ] = useState('');
   const [boardTab, setBoardTab] = useState('boards'); // boards | pieces | sounds
   const [boardFilter, setBoardFilter] = useState('all');
+  const [pieceFilter, setPieceFilter] = useState('all');
   const [notice, setNotice] = useState({ type: '', text: '' });
 
   // Profile
@@ -142,6 +138,8 @@ export function SettingsPage() {
   const [highlightLastMove, setHighlightLastMove] = useState(true);
   const [playSounds, setPlaySounds] = useState(true);
   const [soundVolume, setSoundVolume] = useState(80);
+  const [soundTheme, setSoundTheme] = useState('default');
+  const [soundFilter, setSoundFilter] = useState('all');
   const [allowPremoves, setAllowPremoves] = useState(false);
   const [autoQueen, setAutoQueen] = useState(true);
 
@@ -179,6 +177,7 @@ export function SettingsPage() {
       setHighlightLastMove(Boolean(preferences.highlight_last_move));
       setPlaySounds(preferences.play_sounds !== undefined ? Boolean(preferences.play_sounds) : true);
       setSoundVolume(preferences.sound_volume ?? 80);
+      setSoundTheme(preferences.sound_theme || 'default');
       setAllowPremoves(Boolean(preferences.allow_premoves));
       setAutoQueen(preferences.auto_queen !== undefined ? Boolean(preferences.auto_queen) : true);
       setCoachId(preferences.coach_id ?? 1);
@@ -192,13 +191,15 @@ export function SettingsPage() {
   const savedCoords = preferences?.coordinates || 'inside';
   const savedPlaySounds = preferences?.play_sounds !== undefined ? Boolean(preferences.play_sounds) : true;
   const savedSoundVolume = preferences?.sound_volume ?? 80;
+  const savedSoundTheme = preferences?.sound_theme || 'default';
 
   const boardDirty =
     boardTheme !== savedBoardTheme ||
     pieceSet !== savedPieceSet ||
     coordinates !== savedCoords ||
     playSounds !== savedPlaySounds ||
-    soundVolume !== savedSoundVolume;
+    soundVolume !== savedSoundVolume ||
+    soundTheme !== savedSoundTheme;
 
   const showSuccess = (text) => setNotice({ type: 'success', text });
   const showError = (err) =>
@@ -216,6 +217,7 @@ export function SettingsPage() {
     setCoordinates(savedCoords);
     setPlaySounds(savedPlaySounds);
     setSoundVolume(savedSoundVolume);
+    setSoundTheme(savedSoundTheme);
     setNotice({ type: '', text: '' });
   };
 
@@ -233,6 +235,7 @@ export function SettingsPage() {
           highlight_last_move: highlightLastMove,
           play_sounds: playSounds,
           sound_volume: Number(soundVolume),
+          sound_theme: soundTheme,
           allow_premoves: allowPremoves,
           auto_queen: autoQueen,
         }),
@@ -348,7 +351,8 @@ export function SettingsPage() {
   };
 
   const currentBoardInfo = BOARD_THEMES[boardTheme] || BOARD_THEMES.green;
-  const currentPieceInfo = PIECE_SETS.find((p) => p.key === pieceSet) || PIECE_SETS[0];
+  const resolvedPieceSet = resolvePieceSet(pieceSet);
+  const currentPieceInfo = PIECE_SETS.find((p) => p.key === resolvedPieceSet) || { label: 'Default' };
 
   return (
     <div style={{ maxWidth: 1080, margin: '0 auto', display: 'grid', gap: '1rem' }}>
@@ -522,17 +526,55 @@ export function SettingsPage() {
 
                   {boardTab === 'pieces' && (
                     <div style={{ display: 'grid', gap: '0.75rem' }}>
-                      <div className="form-group">
-                        <label htmlFor="pref-pieces">Piece Set</label>
-                        <select
-                          id="pref-pieces"
-                          value={pieceSet}
-                          onChange={(e) => setPieceSet(e.target.value)}
-                        >
-                          {PIECE_SETS.map((ps) => (
-                            <option key={ps.key} value={ps.key}>{ps.label}</option>
+                      <div>
+                        <div style={{ display: 'grid', gap: '1rem', maxHeight: 400, overflowY: 'auto', paddingRight: '0.35rem' }}>
+                          <select aria-label="Piece filter" value={pieceFilter} onChange={(e) => setPieceFilter(e.target.value)}>
+                            <option value="all">All Pieces</option>
+                            <option value="standard">Standard</option>
+                            <option value="illustrated">Illustrated</option>
+                          </select>
+                          {[['standard', 'Standard'], ['illustrated', 'Illustrated']].map(([group, label]) => (
+                            (pieceFilter === 'all' || pieceFilter === group) && (
+                              <div key={group}>
+                                <div style={{ fontWeight: 700, marginBottom: '0.6rem', fontSize: '1.1rem' }}>{label}</div>
+                                <div role="group" aria-label={`${label} piece sets`} style={{
+                                  display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: '0.5rem',
+                                }}>
+                                  {PIECE_SETS.filter((ps) => ps.group === group).map((ps) => (
+                                    <button
+                                      key={ps.key}
+                                      type="button"
+                                      title={ps.label}
+                                      aria-label={ps.label}
+                                      aria-pressed={resolvedPieceSet === ps.key}
+                                      onClick={() => setPieceSet(ps.key)}
+                                      style={{
+                                        width: 64, height: 64, padding: 0, borderRadius: 6,
+                                        display: 'grid', placeItems: 'center',
+                                        background: 'var(--bg-surface-2)',
+                                        border: resolvedPieceSet === ps.key ? '2px solid #81b64c' : '2px solid transparent',
+                                        cursor: 'pointer',
+                                      }}
+                                    >
+                                      <img src={pieceImageUrl(ps.key, 'wN')} alt="" width="58" height="58" draggable={false} />
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )
                           ))}
-                        </select>
+                        </div>
+                        <details style={{ marginTop: '0.5rem', fontSize: '0.8rem' }}>
+                          <summary>Artwork credits</summary>
+                          <p>SVG artwork from <a href="https://github.com/lichess-org/lila/tree/master/public/piece">Lichess</a>, unchanged.</p>
+                          <ul>
+                            {PIECE_CREDITS.map((credit) => (
+                              <li key={credit.author}>
+                                {credit.sets.join(', ')} · {credit.author} · <a href={credit.url}>{credit.license}</a>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
                       </div>
                       <div className="form-group">
                         <label htmlFor="pref-coords">Coordinates</label>
@@ -551,6 +593,25 @@ export function SettingsPage() {
 
                   {boardTab === 'sounds' && (
                     <div style={{ display: 'grid', gap: '0.75rem' }}>
+                      <div style={{ display: 'grid', gap: '0.75rem', maxHeight: 400, overflowY: 'auto', paddingRight: '0.35rem' }}>
+                        <select aria-label="Sound filter" value={soundFilter} onChange={(e) => setSoundFilter(e.target.value)}>
+                          <option value="all">All Sounds</option>
+                          <option value="moves">Moves</option>
+                          <option value="game">Game Events</option>
+                        </select>
+                        <select aria-label="Sound theme" value={soundTheme} onChange={(e) => setSoundTheme(e.target.value)}>
+                          {SOUND_THEMES.map((theme) => <option key={theme.key} value={theme.key}>{theme.label}</option>)}
+                        </select>
+                        {SOUND_EVENTS.filter(({ key }) =>
+                          soundFilter === 'all' || (soundFilter === 'game') === ['start', 'end'].includes(key)
+                        ).map(({ key, label }) => (
+                          <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
+                            <span>{label}</span>
+                            <button type="button" className="btn btn-secondary" aria-label={`Play ${label}`}
+                              onClick={() => playChessSound(key, true, soundVolume, soundTheme)}>▶</button>
+                          </div>
+                        ))}
+                      </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div>
                           <label htmlFor="pref-sound-bp" style={{ fontWeight: 600, display: 'block' }}>Sound</label>
@@ -576,9 +637,8 @@ export function SettingsPage() {
                           value={soundVolume}
                           disabled={!playSounds}
                           onChange={(e) => setSoundVolume(Number(e.target.value))}
-                          onMouseUp={() => playChessSound('move', playSounds, soundVolume)}
-                          onTouchEnd={() => playChessSound('move', playSounds, soundVolume)}
-                          onKeyUp={() => playChessSound('move', playSounds, soundVolume)}
+                          onPointerUp={() => playChessSound('self', playSounds, soundVolume, soundTheme)}
+                          onKeyUp={() => playChessSound('self', playSounds, soundVolume, soundTheme)}
                         />
                       </div>
                     </div>
@@ -613,7 +673,7 @@ export function SettingsPage() {
                     <strong>{currentBoardInfo.label}</strong>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.5rem 0.75rem', background: 'var(--bg-surface-2)', borderRadius: 'var(--radius)' }}>
-                    <span style={{ fontSize: '1.5rem' }}>♞</span>
+                    {resolvedPieceSet && <img src={pieceImageUrl(resolvedPieceSet, 'wN')} alt="" width="32" height="32" />}
                     <strong>{currentPieceInfo.label}</strong>
                   </div>
                 </div>

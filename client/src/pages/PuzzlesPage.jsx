@@ -5,7 +5,7 @@ import { apiFetch } from '../api/client.js';
 import { GameBoard } from '../components/chess/GameBoard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { findCheckSquare } from '../hooks/useChessGame.js';
-import { playChessSound } from '../utils/chessSounds.js';
+import { useChessSounds } from '../hooks/useChessSounds.js';
 import {
   formatMoveUci,
   initialPuzzleState,
@@ -49,7 +49,7 @@ const STATUS_BADGE = {
 
 export function PuzzlesPage({ mode = 'rated' }) {
   const { user, preferences, refreshMe } = useAuth();
-  const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
+  const { playSound, playMoveSound } = useChessSounds();
 
   const [state, dispatch] = useReducer(puzzleReducer, initialPuzzleState);
   const [dailyDate, setDailyDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -163,7 +163,7 @@ export function PuzzlesPage({ mode = 'rated' }) {
           themes: state.themes,
           solution: state.solution,
         });
-        playChessSound('end', soundEnabled);
+        playSound('end');
         return true;
       }
       dispatch({
@@ -202,7 +202,7 @@ export function PuzzlesPage({ mode = 'rated' }) {
             refreshMe();
             loadStats();
           }
-          playChessSound('end', soundEnabled);
+          playSound('end');
           return;
         }
 
@@ -223,7 +223,7 @@ export function PuzzlesPage({ mode = 'rated' }) {
             refreshMe();
             loadStats();
           }
-          playChessSound('end', soundEnabled);
+          playSound('end');
           return;
         }
 
@@ -233,7 +233,7 @@ export function PuzzlesPage({ mode = 'rated' }) {
           fen: localChess.fen(),
           lastMove: { from: moved.from, to: moved.to },
         });
-        playChessSound(moved.captured ? 'capture' : 'move', soundEnabled);
+        playMoveSound(moved);
 
         if (res.opponentMove) {
           setTimeout(() => {
@@ -248,7 +248,7 @@ export function PuzzlesPage({ mode = 'rated' }) {
               fen: nextChess.fen(),
               lastMove: { from: reply.from, to: reply.to },
             });
-            playChessSound(reply.captured ? 'capture' : 'move', soundEnabled);
+            playMoveSound(reply, { opponent: true });
           }, 300);
         }
       })

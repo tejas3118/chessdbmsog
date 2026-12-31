@@ -8,7 +8,7 @@ import { GameOverModal } from '../components/chess/GameOverModal.jsx';
 import { MoveList } from '../components/chess/MoveList.jsx';
 import { CoachAvatar } from '../components/CoachAvatar.jsx';
 import { createStockfishEngine } from '../engine/stockfish.js';
-import { playChessSound } from '../utils/chessSounds.js';
+import { useChessSounds } from '../hooks/useChessSounds.js';
 import { speakCoachLine, stopCoachSpeech } from '../utils/coachSpeech.js';
 
 const LEVEL_ELO = {
@@ -26,8 +26,7 @@ function getCoachEngineConfig(elo) {
 export function PlayCoachPage() {
   const navigate = useNavigate();
   const { preferences } = useAuth();
-  const soundEnabled = preferences ? Boolean(preferences.play_sounds) : true;
-  const soundVolume = preferences?.sound_volume ?? 80;
+  const { playSound, playMoveSound } = useChessSounds();
   const voicePref = preferences?.coach_voice !== undefined ? Boolean(preferences.coach_voice) : true;
 
   const [coaches, setCoaches] = useState([]);
@@ -164,18 +163,15 @@ export function PlayCoachPage() {
         ]);
         setViewPly(data.move.ply);
 
+        playMoveSound(data.move, { opponent: true, gameOver: Boolean(data.gameOver) });
         if (data.gameOver) {
           setGameOver({ result: data.gameOver.result, reason: data.gameOver.termination });
-          playChessSound('end', soundEnabled, soundVolume);
           await react('end', data.gameOver.result === '1/2-1/2' ? 'neutral' : 'happy');
         } else if (data.move.san?.includes('+')) {
-          playChessSound('check', soundEnabled, soundVolume);
           react('check', 'shocked');
         } else if (data.move.san?.includes('x')) {
-          playChessSound('capture', soundEnabled, soundVolume);
           react('capture', 'neutral');
         } else {
-          playChessSound('move', soundEnabled, soundVolume);
           react('good', 'neutral');
         }
       } catch (err) {
@@ -184,7 +180,7 @@ export function PlayCoachPage() {
         setBotThinking(false);
       }
     },
-    [level, react, soundEnabled, soundVolume]
+    [level, react, playMoveSound]
   );
 
   const startGame = async () => {
@@ -201,6 +197,7 @@ export function PlayCoachPage() {
       setOrientation(data.game.human_color === 'b' ? 'black' : 'white');
       setGameOver(null);
       setModalDismissed(false);
+      playSound('start');
       react('start', 'happy');
 
       if (data.game.human_color === 'b') {
@@ -241,20 +238,15 @@ export function PlayCoachPage() {
       ]);
       setViewPly(res.move.ply);
 
+      playMoveSound(res.move, { gameOver: Boolean(res.gameOver) });
       if (res.gameOver) {
         setGameOver({ result: res.gameOver.result, reason: res.gameOver.termination });
-        playChessSound('end', soundEnabled, soundVolume);
         await react('end', 'happy');
       } else {
         let judgeEvent = 'good';
         let judgeMood = 'happy';
         if (res.move.san?.includes('+')) {
-          playChessSound('check', soundEnabled, soundVolume);
           judgeEvent = 'check';
-        } else if (res.move.san?.includes('x')) {
-          playChessSound('capture', soundEnabled, soundVolume);
-        } else {
-          playChessSound('move', soundEnabled, soundVolume);
         }
 
         if (engineRef.current && beforeEval) {

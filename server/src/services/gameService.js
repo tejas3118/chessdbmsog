@@ -448,19 +448,20 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       blackTimeMs: game.clocks.b,
     });
 
+    const autoEnd = detectAutoEnding(game.chess);
     const movePayload = {
       gameId: game.id,
       ply: newPly,
       san: move.san,
       uci: `${move.from}${move.to}${move.promotion || ''}`,
       fen: game.chess.fen(),
+      gameOver: Boolean(autoEnd),
       clocks: { ...game.clocks },
       server_time: now,
     };
     emitToPlayers(game, 'game:move', movePayload);
     emitToPlayers(game, 'game:state', buildGameStatePayload(game));
 
-    const autoEnd = detectAutoEnding(game.chess);
     if (autoEnd) {
       return finishGame(game.id, autoEnd);
     }
