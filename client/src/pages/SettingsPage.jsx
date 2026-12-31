@@ -8,21 +8,40 @@ import { BOARD_THEMES, LEGACY_BOARD_KEYS } from '../chess/boardThemes.js';
 import { PIECE_SETS, PIECE_CREDITS, pieceImageUrl, resolvePieceSet } from '../chess/pieceSets.jsx';
 import { playChessSound, SOUND_EVENTS, SOUND_THEMES } from '../utils/chessSounds.js';
 import { speakCoachLine, stopCoachSpeech } from '../utils/coachSpeech.js';
+import './SettingsSidebar.css';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 const SETTINGS_SECTIONS = [
-  { key: 'board', label: 'Board & Pieces', icon: '▦' },
-  { key: 'gameplay', label: 'Gameplay', icon: '♞' },
-  { key: 'profile', label: 'Profile', icon: '👤' },
-  { key: 'interface', label: 'Interface', icon: '🖥' },
-  { key: 'social', label: 'Social', icon: '👥' },
-  { key: 'coach', label: 'Coach', icon: '🎓' },
-  { key: 'notifications', label: 'Notifications', icon: '🔔' },
-  { key: 'account', label: 'Account', icon: '♟' },
-  { key: 'membership', label: 'Membership', icon: '💳' },
-  { key: 'accessibility', label: 'Accessibility', icon: '♿' },
+  { key: 'board', label: 'Board & Pieces' },
+  { key: 'gameplay', label: 'Gameplay' },
+  { key: 'profile', label: 'Profile' },
+  { key: 'interface', label: 'Interface' },
+  { key: 'social', label: 'Social' },
+  { key: 'coach', label: 'Coach' },
+  { key: 'notifications', label: 'Notifications' },
+  { key: 'account', label: 'Account' },
+  { key: 'membership', label: 'Membership' },
+  { key: 'accessibility', label: 'Accessibility' },
 ];
+
+const SIDEBAR_ICONS = {
+  board: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></>,
+  gameplay: <><path d="M6 20h13M8 17h9l-1-5 4-5-7-4-5 5 4 1-4 5z"/><path d="M14 7h.01"/></>,
+  profile: <><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8"/></>,
+  interface: <><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></>,
+  social: <><circle cx="9" cy="8" r="3"/><path d="M2 20c0-5 3-8 7-8s7 3 7 8m0-15a3 3 0 0 1 0 6m2 3c3 1 4 3 4 6"/></>,
+  coach: <><path d="m2 9 10-5 10 5-10 5zM6 11v5c4 4 8 4 12 0v-5m4-2v7"/></>,
+  notifications: <><path d="M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM9 20a3 3 0 0 0 6 0"/></>,
+  account: <><circle cx="12" cy="6" r="3"/><path d="M9 10h6l-1 6 4 3v2H6v-2l4-3z"/></>,
+  membership: <><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h5"/></>,
+  accessibility: <><circle cx="12" cy="5" r="2.5"/><path d="m3 10 9 2 9-2m-9 2v4m0 0-5 6m5-6 5 6"/></>,
+  search: <><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></>,
+};
+
+function SidebarIcon({ name }) {
+  return <svg className="settings-sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{SIDEBAR_ICONS[name]}</svg>;
+}
 
 const REWARD_BOARDS = [
   { key: 'reward_1', label: 'Tournament Wood', light: '#d8b88a', dark: '#8d5b34' },
@@ -380,16 +399,17 @@ export function SettingsPage() {
           alignItems: 'start',
         }}
       >
-        <aside style={{ display: 'grid', gap: '0.4rem' }}>
+        <aside className="settings-sidebar" aria-label="Settings navigation">
+          <div className="settings-sidebar-search">
+          <SidebarIcon name="search" />
           <input
             type="search"
-            className="input"
             placeholder="Search Settings"
             aria-label="Search Settings"
             value={searchQ}
             onChange={(e) => setSearchQ(e.target.value)}
-            style={{ marginBottom: '0.4rem' }}
           />
+          </div>
           {filteredSections.map((s) => {
             const active = section === s.key;
             return (
@@ -400,22 +420,10 @@ export function SettingsPage() {
                   setSection(s.key);
                   setNotice({ type: '', text: '' });
                 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.6rem',
-                  padding: '0.55rem 0.75rem',
-                  borderRadius: 'var(--radius)',
-                  border: 'none',
-                  borderLeft: active ? '3px solid #81b64c' : '3px solid transparent',
-                  background: active ? 'var(--bg-surface-2)' : 'transparent',
-                  color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  fontWeight: active ? 600 : 400,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
+                className={`settings-sidebar-item${active ? ' is-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
               >
-                <span aria-hidden="true">{s.icon}</span>
+                <SidebarIcon name={s.key} />
                 <span>{s.label}</span>
               </button>
             );
@@ -432,9 +440,14 @@ export function SettingsPage() {
                 </p>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: '1.25rem', alignItems: 'start' }}>
-                <div style={{ display: 'grid', gap: '0.85rem' }}>
-                  <div className="tabs" role="tablist">
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
+                gap: '1.25rem',
+                alignItems: 'start',
+              }}>
+                <div style={{ display: 'grid', gap: '0.85rem', minWidth: 0 }}>
+                  <div className="tabs" role="tablist" style={{ marginBottom: 0 }}>
                     {[
                       { key: 'boards', label: 'Boards' },
                       { key: 'pieces', label: 'Pieces' },
@@ -444,6 +457,8 @@ export function SettingsPage() {
                         key={t.key}
                         type="button"
                         role="tab"
+                        id={`board-tab-${t.key}`}
+                        aria-controls="board-settings-panel"
                         aria-selected={boardTab === t.key}
                         className={`tab-btn ${boardTab === t.key ? 'active' : ''}`}
                         onClick={() => setBoardTab(t.key)}
@@ -453,8 +468,14 @@ export function SettingsPage() {
                     ))}
                   </div>
 
+                  <div key={boardTab} id="board-settings-panel" role="tabpanel" aria-labelledby={`board-tab-${boardTab}`} style={{
+                    height: 'clamp(300px, 48vh, 460px)',
+                    overflowY: 'auto',
+                    minWidth: 0,
+                    paddingRight: '0.35rem',
+                  }}>
                   {boardTab === 'boards' && (
-                    <div style={{ display: 'grid', gap: '0.85rem', maxHeight: 340, overflowY: 'auto', paddingRight: '0.35rem' }}>
+                    <div style={{ display: 'grid', gap: '0.85rem' }}>
                       <select
                         aria-label="Board filter"
                         value={boardFilter}
@@ -527,7 +548,7 @@ export function SettingsPage() {
                   {boardTab === 'pieces' && (
                     <div style={{ display: 'grid', gap: '0.75rem' }}>
                       <div>
-                        <div style={{ display: 'grid', gap: '1rem', maxHeight: 400, overflowY: 'auto', paddingRight: '0.35rem' }}>
+                        <div style={{ display: 'grid', gap: '1rem' }}>
                           <select aria-label="Piece filter" value={pieceFilter} onChange={(e) => setPieceFilter(e.target.value)}>
                             <option value="all">All Pieces</option>
                             <option value="standard">Standard</option>
@@ -593,7 +614,7 @@ export function SettingsPage() {
 
                   {boardTab === 'sounds' && (
                     <div style={{ display: 'grid', gap: '0.75rem' }}>
-                      <div style={{ display: 'grid', gap: '0.75rem', maxHeight: 400, overflowY: 'auto', paddingRight: '0.35rem' }}>
+                      <div style={{ display: 'grid', gap: '0.75rem' }}>
                         <select aria-label="Sound filter" value={soundFilter} onChange={(e) => setSoundFilter(e.target.value)}>
                           <option value="all">All Sounds</option>
                           <option value="moves">Moves</option>
@@ -643,30 +664,13 @@ export function SettingsPage() {
                       </div>
                     </div>
                   )}
-
-                  <div style={{ display: 'flex', gap: '0.6rem', marginTop: '0.5rem' }}>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={!boardDirty}
-                      onClick={handleCancelBoard}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={!boardDirty}
-                      onClick={savePreferences}
-                    >
-                      Save
-                    </button>
                   </div>
+
                 </div>
 
-                <div style={{ display: 'grid', gap: '0.65rem' }}>
-                  <div style={{ width: 260, maxWidth: '100%' }}>
-                    <GameBoard fen={START_FEN} readOnly preferences={previewPrefs} boardWidth={260} />
+                <div style={{ display: 'grid', gap: '0.65rem', width: '100%', maxWidth: 330 }}>
+                  <div style={{ width: '100%', aspectRatio: '1' }}>
+                    <GameBoard fen={START_FEN} readOnly preferences={previewPrefs} boardWidth={330} />
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.5rem 0.75rem', background: 'var(--bg-surface-2)', borderRadius: 'var(--radius)' }}>
                     <SwatchTile light={currentBoardInfo.light} dark={currentBoardInfo.dark} texture={currentBoardInfo.texture} label={currentBoardInfo.label} />
@@ -676,6 +680,19 @@ export function SettingsPage() {
                     {resolvedPieceSet && <img src={pieceImageUrl(resolvedPieceSet, 'wN')} alt="" width="32" height="32" />}
                     <strong>{currentPieceInfo.label}</strong>
                   </div>
+                </div>
+
+                <div style={{
+                  gridColumn: '1 / -1', position: 'sticky', bottom: 12, zIndex: 2,
+                  display: 'flex', gap: '0.6rem', padding: '0.75rem 0',
+                  background: 'var(--bg-surface)',
+                }}>
+                  <button type="button" className="btn btn-secondary" disabled={!boardDirty} onClick={handleCancelBoard}>
+                    Cancel
+                  </button>
+                  <button type="button" className="btn btn-primary" disabled={!boardDirty} onClick={savePreferences}>
+                    Save
+                  </button>
                 </div>
               </div>
             </div>
