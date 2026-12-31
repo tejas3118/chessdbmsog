@@ -184,14 +184,23 @@ export function ProfilePage() {
               <div style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', marginTop: '0.15rem' }}>
                 {user.display_name}
               </div>
-              <p style={{ margin: '0.35rem 0', fontSize: '0.9rem' }}>
-                {user.bio || <span style={{ color: 'var(--text-muted)' }}>No bio yet.</span>}
-              </p>
+              {user.bio && (
+                <p style={{ margin: '0.35rem 0', fontSize: '0.9rem' }}>
+                  {user.bio}
+                </p>
+              )}
               <div style={{ display: 'flex', gap: '0.9rem', flexWrap: 'wrap', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                {user.location && <span>📍 {user.location}</span>}
                 {user.created_at && <span>Joined {new Date(user.created_at).toLocaleDateString()}</span>}
                 <span>Friends: {isOwner ? friends.length : '—'}</span>
                 <span>Views: {user.profile_views ?? 0}</span>
               </div>
+              {user.about_me && (
+                <div
+                  style={{ marginTop: '0.5rem', fontSize: '0.9rem', color: 'var(--text-secondary)' }}
+                  dangerouslySetInnerHTML={{ __html: user.about_me }}
+                />
+              )}
             </div>
           </div>
 

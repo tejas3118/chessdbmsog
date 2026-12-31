@@ -7,7 +7,8 @@ const SAFE_USER_COLS = `
 
 const PUBLIC_USER_COLS = `
   id, username, display_name, country_code, bio, title,
-  account_status, streak_days, profile_views, created_at, last_online_at
+  account_status, streak_days, profile_views, created_at, last_online_at,
+  avatar_url, first_name, last_name, location, about_me
 `;
 
 export function createUserRepository(db) {
