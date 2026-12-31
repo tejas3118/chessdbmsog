@@ -1,3 +1,4 @@
+import { useBoardStyleProps } from '../../hooks/useBoardStyleProps.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
@@ -12,6 +13,7 @@ export function PuzzleBoardRunner({
   onSolved,
   onFailed,
 }) {
+  const boardStyleProps = useBoardStyleProps();
   const [fen, setFen] = useState(puzzle.fen);
   const [moveIdx, setMoveIdx] = useState(0);
   const [status, setStatus] = useState('playing'); // playing | solved | failed
@@ -254,17 +256,15 @@ export function PuzzleBoardRunner({
   return (
     <div className="puzzle-board-frame">
       <Chessboard
+        {...boardStyleProps}
         id={`puzzle-${puzzle.id}`}
         position={fen}
         boardOrientation={orientation}
         onPieceDrop={onPieceDrop}
         onSquareClick={onSquareClick}
         arePiecesDraggable={status === 'playing' && !showingSolution && moveIdx > 0}
-        showBoardNotation={true}
         animationDuration={400}
         customSquareStyles={customSquareStyles}
-        customLightSquareStyle={{ backgroundColor: '#ebecd0' }}
-        customDarkSquareStyle={{ backgroundColor: '#779556' }}
       />
       {allowHelp && !hideControls && (
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>

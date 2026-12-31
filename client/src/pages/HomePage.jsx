@@ -1,3 +1,4 @@
+import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
@@ -9,10 +10,9 @@ import { useAuth } from '../context/AuthContext.jsx';
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const LESSON_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 4 5';
 
-const BOARD_LIGHT = { backgroundColor: '#ebecd0' };
-const BOARD_DARK = { backgroundColor: '#779556' };
 
 export function HomePage() {
+  const boardStyleProps = useBoardStyleProps();
   const { user, ratings } = useAuth();
   const navigate = useNavigate();
 
@@ -169,12 +169,10 @@ export function HomePage() {
           <div className="hero-col">
             <div className="hero-board-wrap">
               <Chessboard
+                {...boardStyleProps}
                 id="hero-puzzles-board"
                 position={dailyPuzzle?.fen || START_FEN}
                 arePiecesDraggable={false}
-                showBoardNotation={false}
-                customLightSquareStyle={BOARD_LIGHT}
-                customDarkSquareStyle={BOARD_DARK}
               />
             </div>
             <div className="hero-meta-row">
@@ -196,12 +194,10 @@ export function HomePage() {
           <div className="hero-col">
             <div className="hero-board-wrap">
               <Chessboard
+                {...boardStyleProps}
                 id="hero-lessons-board"
                 position={LESSON_FEN}
                 arePiecesDraggable={false}
-                showBoardNotation={false}
-                customLightSquareStyle={BOARD_LIGHT}
-                customDarkSquareStyle={BOARD_DARK}
               />
             </div>
             <div className="hero-meta-row">
@@ -226,12 +222,10 @@ export function HomePage() {
           <div className="hero-col">
             <div className="hero-board-wrap">
               <Chessboard
+                {...boardStyleProps}
                 id="hero-bots-board"
                 position={START_FEN}
                 arePiecesDraggable={false}
-                showBoardNotation={false}
-                customLightSquareStyle={BOARD_LIGHT}
-                customDarkSquareStyle={BOARD_DARK}
               />
             </div>
             <div className="hero-meta-row">

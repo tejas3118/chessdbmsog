@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { CoachAvatar } from '../components/CoachAvatar.jsx';
-import { GameBoard, BOARD_THEMES } from '../components/chess/GameBoard.jsx';
+import { GameBoard } from '../components/chess/GameBoard.jsx';
+import { BOARD_THEMES, LEGACY_BOARD_KEYS } from '../chess/boardThemes.js';
 import { playChessSound } from '../utils/chessSounds.js';
 import { speakCoachLine, stopCoachSpeech } from '../utils/coachSpeech.js';
 
@@ -43,11 +44,13 @@ const PIECE_SETS = [
   { key: 'merida', label: 'Merida' },
 ];
 
-function SwatchTile({ light, dark, selected, locked, label, onClick }) {
+function SwatchTile({ light, dark, texture, selected, locked, label, onClick }) {
   return (
     <button
       type="button"
       title={locked ? `${label} — Coming soon` : label}
+      aria-label={label}
+      aria-pressed={onClick ? Boolean(selected) : undefined}
       onClick={locked ? undefined : onClick}
       style={{
         position: 'relative',
@@ -64,10 +67,10 @@ function SwatchTile({ light, dark, selected, locked, label, onClick }) {
         opacity: locked ? 0.72 : 1,
       }}
     >
-      <span style={{ background: light }} />
-      <span style={{ background: dark }} />
-      <span style={{ background: dark }} />
-      <span style={{ background: light }} />
+      <span style={{ backgroundColor: light, backgroundImage: texture }} />
+      <span style={{ backgroundColor: dark, backgroundImage: texture }} />
+      <span style={{ backgroundColor: dark, backgroundImage: texture }} />
+      <span style={{ backgroundColor: light, backgroundImage: texture }} />
       {locked && (
         <span
           style={{
@@ -455,6 +458,7 @@ export function SettingsPage() {
                       >
                         <option value="all">All Boards</option>
                         <option value="standard">Standard</option>
+                        <option value="legacy">Legacy</option>
                       </select>
 
                       {boardFilter === 'all' && (
@@ -474,7 +478,7 @@ export function SettingsPage() {
                         </div>
                       )}
 
-                      <div>
+                      {boardFilter !== 'legacy' && <div>
                         <div style={{ fontWeight: 600, marginBottom: '0.4rem', fontSize: '0.9rem' }}>Standard</div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
                           {STANDARD_BOARD_KEYS.map((key) => {
@@ -484,6 +488,7 @@ export function SettingsPage() {
                                 key={key}
                                 light={theme.light}
                                 dark={theme.dark}
+                                texture={theme.texture}
                                 label={theme.label}
                                 selected={boardTheme === key}
                                 onClick={() => setBoardTheme(key)}
@@ -491,7 +496,27 @@ export function SettingsPage() {
                             );
                           })}
                         </div>
-                      </div>
+                      </div>}
+
+                      {boardFilter !== 'standard' && <div>
+                        <div style={{ fontWeight: 600, marginBottom: '0.4rem', fontSize: '0.9rem' }}>Legacy</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                          {LEGACY_BOARD_KEYS.map((key) => {
+                            const theme = BOARD_THEMES[key];
+                            return (
+                              <SwatchTile
+                                key={key}
+                                light={theme.light}
+                                dark={theme.dark}
+                                texture={theme.texture}
+                                label={theme.label}
+                                selected={boardTheme === key}
+                                onClick={() => setBoardTheme(key)}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>}
                     </div>
                   )}
 
@@ -584,7 +609,7 @@ export function SettingsPage() {
                     <GameBoard fen={START_FEN} readOnly preferences={previewPrefs} boardWidth={260} />
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.5rem 0.75rem', background: 'var(--bg-surface-2)', borderRadius: 'var(--radius)' }}>
-                    <SwatchTile light={currentBoardInfo.light} dark={currentBoardInfo.dark} label={currentBoardInfo.label} />
+                    <SwatchTile light={currentBoardInfo.light} dark={currentBoardInfo.dark} texture={currentBoardInfo.texture} label={currentBoardInfo.label} />
                     <strong>{currentBoardInfo.label}</strong>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.5rem 0.75rem', background: 'var(--bg-surface-2)', borderRadius: 'var(--radius)' }}>

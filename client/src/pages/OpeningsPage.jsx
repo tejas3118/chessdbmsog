@@ -1,3 +1,4 @@
+import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
@@ -6,6 +7,7 @@ import { EvalBar } from '../components/chess/EvalBar.jsx';
 import { useEvalBar } from '../hooks/useEvalBar.js';
 
 export function OpeningsPage() {
+  const boardStyleProps = useBoardStyleProps();
   const [search, setSearch] = useState('');
   const [families, setFamilies] = useState([]);
   const [selectedFamily, setSelectedFamily] = useState('');
@@ -146,6 +148,7 @@ export function OpeningsPage() {
               <EvalBar scoreCp={evalState.scoreCp} mate={evalState.mate} orientation="white" />
               <div className="play-landing-board" style={{ flex: 1 }}>
                 <Chessboard
+                  {...boardStyleProps}
                   id="opening-viewer-board"
                   position={currentFen}
                   arePiecesDraggable={true}
@@ -164,9 +167,6 @@ export function OpeningsPage() {
                     }
                   }}
                   customArrows={bestMoveArrow}
-                  showBoardNotation={true}
-                  customLightSquareStyle={{ backgroundColor: '#ebecd0' }}
-                  customDarkSquareStyle={{ backgroundColor: '#779556' }}
                 />
               </div>
             </div>

@@ -1,16 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
-
-export const BOARD_THEMES = {
-  green: { light: '#eeeed2', dark: '#769656', label: 'Green' },
-  wood: { light: '#ecd4b4', dark: '#b58863', label: 'Wood' },
-  tan: { light: '#edd6b0', dark: '#b88762', label: 'Tan' },
-  ice_blue: { light: '#e8edf2', dark: '#7b9bb8', label: 'Ice Blue' },
-  dark: { light: '#706e6a', dark: '#4b4946', label: 'Dark' },
-  blue: { light: '#dee3e6', dark: '#8ca2ad', label: 'Blue' },
-  pink: { light: '#f5dbe0', dark: '#c97b8b', label: 'Pink' },
-  purple: { light: '#e8e0f5', dark: '#8b72be', label: 'Purple' },
-};
+import { useBoardStyleProps } from '../../hooks/useBoardStyleProps.js';
 
 const PROMO_PIECES = [
   { key: 'q', label: 'Queen', w: '♕', b: '♛' },
@@ -33,7 +23,7 @@ export function GameBoard({
   premove = null,
   onPremove = null,
   onCancelPremove = null,
-  preferences = null,
+  preferences,
   getLegalTargets,
   isPromotionMove,
   onMove,
@@ -57,8 +47,7 @@ export function GameBoard({
     return () => ro.disconnect();
   }, []);
 
-  const theme = BOARD_THEMES[preferences?.board_theme] || BOARD_THEMES.green;
-  const showCoords = (preferences?.coordinates ?? 'inside') !== 'none';
+  const boardStyleProps = useBoardStyleProps(preferences);
   const showLegal = preferences ? Boolean(preferences.show_legal_moves) : true;
   const highlightLast = preferences ? Boolean(preferences.highlight_last_move) : true;
 
@@ -189,9 +178,7 @@ export function GameBoard({
         boardOrientation={orientation}
         boardWidth={measuredWidth}
         arePiecesDraggable={!readOnly || canPremove}
-        showBoardNotation={showCoords}
-        customLightSquareStyle={{ backgroundColor: theme.light }}
-        customDarkSquareStyle={{ backgroundColor: theme.dark }}
+        {...boardStyleProps}
         customSquareStyles={customSquareStyles}
         customArrows={bestMove && /^[a-h][1-8][a-h][1-8]/.test(bestMove) ? [[bestMove.slice(0, 2), bestMove.slice(2, 4), 'rgba(40, 190, 100, 0.85)']] : []}
         onPieceDrop={handlePieceDrop}

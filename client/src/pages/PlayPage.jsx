@@ -1,10 +1,9 @@
+import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const BOARD_LIGHT = { backgroundColor: '#ebecd0' };
-const BOARD_DARK = { backgroundColor: '#779556' };
 import { Chessboard } from 'react-chessboard';
 import { apiFetch } from '../api/client.js';
 import { emitWithAck } from '../api/socket.js';
@@ -12,6 +11,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useGameSocket } from '../hooks/useGameSocket.js';
 
 export function PlayPage() {
+  const boardStyleProps = useBoardStyleProps();
   const { user, ratings } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -305,12 +305,10 @@ export function PlayPage() {
 
           <div className="play-landing-board">
             <Chessboard
+              {...boardStyleProps}
               id="lobby-board-preview"
               position={START_FEN}
               arePiecesDraggable={false}
-              showBoardNotation={true}
-              customLightSquareStyle={BOARD_LIGHT}
-              customDarkSquareStyle={BOARD_DARK}
             />
           </div>
 

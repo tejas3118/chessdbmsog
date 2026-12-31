@@ -1,3 +1,4 @@
+import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Chess } from 'chess.js';
@@ -17,6 +18,7 @@ const MODES = [
 ];
 
 export function PuzzleRushPage() {
+  const boardStyleProps = useBoardStyleProps();
   const { user } = useAuth();
   const [mode, setMode] = useState('3m');
   const [tab, setTab] = useState('Play');
@@ -93,12 +95,10 @@ export function PuzzleRushPage() {
         <div className="puzzle-board-col">
           <div className="puzzle-board-frame">
             <Chessboard
+              {...boardStyleProps}
               id="rush-preview-board"
               position={START_FEN}
               arePiecesDraggable={false}
-              showBoardNotation={true}
-              customLightSquareStyle={{ backgroundColor: '#ebecd0' }}
-              customDarkSquareStyle={{ backgroundColor: '#779556' }}
             />
           </div>
         </div>

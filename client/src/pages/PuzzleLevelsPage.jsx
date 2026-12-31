@@ -1,3 +1,4 @@
+import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
@@ -8,6 +9,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 export function PuzzleLevelsPage() {
+  const boardStyleProps = useBoardStyleProps();
   const { user } = useAuth();
   const [levels, setLevels] = useState([]);
   const [activeLevel, setActiveLevel] = useState(null);
@@ -114,12 +116,10 @@ export function PuzzleLevelsPage() {
       <div className="puzzle-board-col">
         <div className="puzzle-board-frame">
           <Chessboard
+            {...boardStyleProps}
             id="puzzles-map-preview"
             position={START_FEN}
             arePiecesDraggable={false}
-            showBoardNotation={true}
-            customLightSquareStyle={{ backgroundColor: '#ebecd0' }}
-            customDarkSquareStyle={{ backgroundColor: '#779556' }}
           />
         </div>
       </div>

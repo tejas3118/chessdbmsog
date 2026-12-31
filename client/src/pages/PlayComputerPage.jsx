@@ -1,3 +1,4 @@
+import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
@@ -53,6 +54,7 @@ function getBotEngineConfig(elo) {
 }
 
 export function PlayComputerPage() {
+  const boardStyleProps = useBoardStyleProps();
   const { user, preferences } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -419,12 +421,10 @@ export function PlayComputerPage() {
 
                 <div className="play-landing-board">
                   <Chessboard
+                    {...boardStyleProps}
                     id="bot-lobby-board"
                     position="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
                     arePiecesDraggable={false}
-                    showBoardNotation={true}
-                    customLightSquareStyle={{ backgroundColor: '#ebecd0' }}
-                    customDarkSquareStyle={{ backgroundColor: '#779556' }}
                   />
                 </div>
 

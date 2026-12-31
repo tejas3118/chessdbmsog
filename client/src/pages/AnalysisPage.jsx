@@ -1,3 +1,4 @@
+import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
@@ -100,6 +101,7 @@ function fenToPositionObj(fen) {
 }
 
 export function AnalysisPage() {
+  const boardStyleProps = useBoardStyleProps();
   const { preferences } = useAuth();
   const [searchParams] = useSearchParams();
   const gameIdParam = searchParams.get('gameId');
@@ -550,6 +552,7 @@ export function AnalysisPage() {
         <div className="board-layout">
           <div className="board-stage">
             <Chessboard
+              {...boardStyleProps}
               id="board-editor"
               position={editorPos}
               boardWidth={460}

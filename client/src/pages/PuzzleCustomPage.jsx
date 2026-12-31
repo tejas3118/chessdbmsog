@@ -1,3 +1,4 @@
+import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
@@ -12,6 +13,7 @@ function formatTheme(name) {
 }
 
 export function PuzzleCustomPage() {
+  const boardStyleProps = useBoardStyleProps();
   const { user } = useAuth();
   const [themes, setThemes] = useState([]);
   const [selected, setSelected] = useState([]);
@@ -84,12 +86,10 @@ export function PuzzleCustomPage() {
         ) : (
           <div className="puzzle-board-frame">
             <Chessboard
+              {...boardStyleProps}
               id="custom-preview-board"
               position={START_FEN}
               arePiecesDraggable={false}
-              showBoardNotation={true}
-              customLightSquareStyle={{ backgroundColor: '#ebecd0' }}
-              customDarkSquareStyle={{ backgroundColor: '#779556' }}
             />
           </div>
         )}

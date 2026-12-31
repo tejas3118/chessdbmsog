@@ -1,13 +1,13 @@
+import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
 import { Link } from 'react-router-dom';
 import { Chessboard } from 'react-chessboard';
 import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const BOARD_LIGHT = { backgroundColor: '#ebecd0' };
-const BOARD_DARK = { backgroundColor: '#779556' };
 
 export function PlayLandingPage() {
+  const boardStyleProps = useBoardStyleProps();
   const { user } = useAuth();
 
   const cards = [
@@ -78,12 +78,10 @@ export function PlayLandingPage() {
 
         <div className="play-landing-board">
           <Chessboard
+            {...boardStyleProps}
             id="play-landing-board"
             position={START_FEN}
             arePiecesDraggable={false}
-            showBoardNotation={true}
-            customLightSquareStyle={BOARD_LIGHT}
-            customDarkSquareStyle={BOARD_DARK}
           />
         </div>
 

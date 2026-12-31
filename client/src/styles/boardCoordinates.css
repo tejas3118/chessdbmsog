@@ -1,0 +1,10 @@
+/* react-chessboard renders rank and file labels as separate square children. */
+[data-square] > div[style*="--board-coordinate-position: outside"][style*="align-self: flex-start"] {
+  transform: translate(-3.6em, 2.4em);
+  pointer-events: none;
+}
+
+[data-square] > div[style*="--board-coordinate-position: outside"][style*="align-self: flex-end"] {
+  transform: translateY(1.25em);
+  pointer-events: none;
+}
