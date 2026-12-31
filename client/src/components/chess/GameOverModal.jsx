@@ -16,10 +16,13 @@ const REASON_LABELS = {
   timeout: 'By Timeout',
   abandonment: 'By Abandonment',
   aborted: 'Game Aborted',
+  king_of_the_hill: 'King reached the hill',
+  three_check: 'Third check',
 };
 
 export function GameOverModal({
   gameOver,
+  variant = 'standard',
   ratingDelta = null,
   counts = null,
   onNewGame,
@@ -32,7 +35,7 @@ export function GameOverModal({
   const [coach, setCoach] = useState(null);
 
   useEffect(() => {
-    if (!gameOver) return;
+    if (!gameOver || variant !== 'standard') return;
     apiFetch('/api/users/coaches')
       .then((d) => {
         const list = d.coaches || [];
@@ -40,7 +43,7 @@ export function GameOverModal({
         setCoach(list.find((c) => c.id === Number(id)) || list[0] || null);
       })
       .catch(() => {});
-  }, [gameOver, preferences?.coach_id]);
+  }, [gameOver, preferences?.coach_id, variant]);
 
   const title =
     gameOver?.result === '1-0'
@@ -63,7 +66,7 @@ export function GameOverModal({
       : `Nice effort! ${mistakes} mistakes, ${blunders} blunders. Tip: check your best moves in Game Review.`;
 
   useEffect(() => {
-    if (!gameOver || !coach) return;
+    if (!gameOver || !coach || variant !== 'standard') return;
     const voiceOn = preferences?.coach_voice !== undefined ? Boolean(preferences.coach_voice) : true;
     if (!voiceOn) return;
     speakCoachLine({
@@ -74,7 +77,7 @@ export function GameOverModal({
       maxMs: 4000,
     });
     return () => stopCoachSpeech();
-  }, [gameOver, coach, summaryText, preferences?.coach_voice]);
+  }, [gameOver, coach, summaryText, preferences?.coach_voice, variant]);
 
   if (!gameOver) return null;
 
@@ -113,7 +116,7 @@ export function GameOverModal({
           </p>
         )}
 
-        {coach && (
+        {coach && variant === 'standard' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', textAlign: 'left' }}>
             <CoachAvatar color={coach.avatar_color} name={coach.name} mood="happy" size={52} />
             <div style={{ flex: 1, background: '#fff', color: '#1e1e1e', padding: '0.55rem 0.75rem', borderRadius: 8, fontSize: '0.85rem' }}>
@@ -122,7 +125,7 @@ export function GameOverModal({
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+        {variant === 'standard' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
           <div style={{ padding: '0.45rem', background: 'var(--bg-surface-2)', borderRadius: 8 }}>
             <div style={{ fontWeight: 700 }}>{greatCount}</div>
             <div style={{ fontSize: '0.78rem', color: '#60a5fa' }}>Great</div>
@@ -135,17 +138,18 @@ export function GameOverModal({
             <div style={{ fontWeight: 700 }}>{excellentCount}</div>
             <div style={{ fontSize: '0.78rem', color: '#4ade80' }}>Excellent</div>
           </div>
-        </div>
+        </div>}
 
-        <button
+        {(onReview || variant === 'standard') && <button
           type="button"
           className="btn btn-primary"
+          disabled={!onReview}
           disabled={!onReview}
           onClick={onReview || undefined}
           style={{ width: '100%' }}
         >
           Game Review
-        </button>
+        </button>}
 
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onNewGame} style={{ flex: 1 }}>

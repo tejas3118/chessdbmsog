@@ -101,6 +101,7 @@ export function createGameRepository(db) {
       blackUserId,
       timeControlId,
       isRated,
+      variant = 'standard',
       initialFen,
       whiteTimeMs,
       blackTimeMs,
@@ -109,9 +110,9 @@ export function createGameRepository(db) {
         .prepare(
           `INSERT INTO games (
              white_user_id, black_user_id, bot_id, time_control_id, is_rated,
-             status, initial_fen, current_fen, pgn, white_time_ms, black_time_ms
+             status, initial_fen, current_fen, pgn, white_time_ms, black_time_ms, variant
            )
-           VALUES (?, ?, NULL, ?, ?, 'active', ?, ?, '', ?, ?)`
+           VALUES (?, ?, NULL, ?, ?, 'active', ?, ?, '', ?, ?, ?)`
         )
         .run(
           whiteUserId,
@@ -121,7 +122,8 @@ export function createGameRepository(db) {
           initialFen,
           initialFen,
           whiteTimeMs,
-          blackTimeMs
+          blackTimeMs,
+          variant
         );
       return this.findGameRow(Number(res.lastInsertRowid));
     },
@@ -203,7 +205,8 @@ export function createGameRepository(db) {
         )
         .all(gameId);
 
-      return { ...game, moves };
+      const variantResult = db.prepare('SELECT termination FROM game_variant_results WHERE game_id = ?').get(gameId);
+      return { ...game, termination: variantResult?.termination || game.termination, moves };
     },
 
     recordMoveAndUpdateGame({
@@ -284,10 +287,15 @@ export function createGameRepository(db) {
                      version = version + 1
                  WHERE id = ? AND status = 'active'`
               )
-              .run(result, termination, gameId);
+              // The original games constraint accepts only standard terminations.
+              .run(result, ['king_of_the_hill', 'three_check'].includes(termination) ? 'checkmate' : termination, gameId);
 
             if (updatedGame.changes === 0) {
               return { alreadyFinished: true };
+            }
+            if (['king_of_the_hill', 'three_check'].includes(termination)) {
+              db.prepare('INSERT INTO game_variant_results (game_id, termination) VALUES (?, ?)')
+                .run(gameId, termination);
             }
 
             if (!isRated || !whiteUserId || !blackUserId) {
@@ -453,7 +461,8 @@ export function createGameRepository(db) {
           g.ended_at,
           g.is_rated,
           g.result,
-          g.termination,
+          COALESCE(gvr.termination, g.termination) AS termination,
+          g.variant,
           g.pgn,
           tc.label AS time_control_label,
           tc.time_class,
@@ -496,6 +505,7 @@ export function createGameRepository(db) {
           END AS opponent_bot_elo,
           (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS ply_count
         FROM games g
+        LEFT JOIN game_variant_results gvr ON gvr.game_id = g.id
         JOIN time_controls tc ON tc.id = g.time_control_id
         LEFT JOIN users wu ON wu.id = g.white_user_id
         LEFT JOIN users bu ON bu.id = g.black_user_id

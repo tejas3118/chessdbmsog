@@ -13,6 +13,7 @@ import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGa
 import { useGameSocket } from '../hooks/useGameSocket.js';
 import { useChessSounds } from '../hooks/useChessSounds.js';
 import { validatePremove } from '../utils/gameplayPrefs.js';
+import { chess960View } from '../chess/chess960View.js';
 
 export function LiveGamePage() {
   const { id } = useParams();
@@ -90,6 +91,7 @@ export function LiveGamePage() {
         san: m.san,
         uci: m.uci,
         fen: m.fen_after,
+        checkCounts: m.check_counts,
       }));
       setMoves(loadedMoves);
       setViewPly(loadedMoves.length);
@@ -165,6 +167,7 @@ export function LiveGamePage() {
           ply: m.ply,
           san: m.san,
           uci: m.uci,
+          checkCounts: m.checkCounts,
         }));
         setMoves(nextMoves);
         setViewPly((prev) =>
@@ -230,6 +233,9 @@ export function LiveGamePage() {
   // Derive board state from initial_fen + moves up to viewPly
   const derived = useMemo(() => {
     const startFen = gameMeta?.initial_fen;
+    if (gameMeta?.variant === 'chess960' && startFen) {
+      return { ...chess960View(startFen, moves, viewPly), isLiveView: viewPly === moves.length };
+    }
     const chess = startFen ? new Chess(startFen) : new Chess();
     const verboseHistory = [];
     let lastMove = null;
@@ -260,6 +266,7 @@ export function LiveGamePage() {
 
   const getLegalTargets = useCallback(
     (sq) => {
+      if (gameMeta?.variant === 'chess960') return derived.targets(sq);
       const list = derived.chess.moves({ square: sq, verbose: true });
       return list.map((m) => ({
         square: m.to,
@@ -267,15 +274,16 @@ export function LiveGamePage() {
         isPromotion: Boolean(m.promotion),
       }));
     },
-    [derived.chess]
+    [derived, gameMeta?.variant]
   );
 
   const isPromotionMove = useCallback(
     (from, to) => {
+      if (gameMeta?.variant === 'chess960') return derived.targets(from).some(t => t.square === to && t.isPromotion);
       const list = derived.chess.moves({ square: from, verbose: true });
       return list.some((m) => m.to === to && Boolean(m.promotion));
     },
-    [derived.chess]
+    [derived, gameMeta?.variant]
   );
 
   const handleMove = (from, to, promotion) => {
@@ -339,7 +347,9 @@ export function LiveGamePage() {
   const handleCopyPgn = async () => {
     try {
       const pgn = moves.map((m, idx) => (idx % 2 === 0 ? `${idx / 2 + 1}. ${m.san}` : m.san)).join(' ');
-      await navigator.clipboard.writeText(pgn);
+      const withSetup = gameMeta?.variant === 'chess960'
+        ? `[Variant "Chess960"]\n[SetUp "1"]\n[FEN "${gameMeta.initial_fen}"]\n\n${pgn}` : pgn;
+      await navigator.clipboard.writeText(withSetup);
       setCopyMsg('PGN copied!');
       setTimeout(() => setCopyMsg(''), 2000);
     } catch {
@@ -381,6 +391,7 @@ export function LiveGamePage() {
           <PlayerCard
             name={name}
             color={color}
+            checks={gameMeta.variant === 'three_check' ? (moves[viewPly - 1]?.checkCounts?.[color] ?? 0) : null}
             captured={color === 'w' ? derived.capturedByWhite : derived.capturedByBlack}
             materialAdvantage={
               color === 'w'
@@ -458,7 +469,7 @@ export function LiveGamePage() {
             lastMove={derived.lastMove}
             checkSquare={derived.checkSquare}
             readOnly={!canPlay}
-            canPremove={Boolean(preferences?.allow_premoves) && status === 'active' && Boolean(myColor) && derived.turn !== myColor && viewPly === moves.length}
+            canPremove={gameMeta.variant !== 'chess960' && Boolean(preferences?.allow_premoves) && status === 'active' && Boolean(myColor) && derived.turn !== myColor && viewPly === moves.length}
             premove={premove}
             onPremove={(from, to) => { setPremove({ from, to }); playSound('premove'); }}
             onCancelPremove={() => setPremove(null)}
@@ -524,10 +535,11 @@ export function LiveGamePage() {
 
       {!modalDismissed && (
         <GameOverModal
+          variant={gameMeta?.variant || 'standard'}
           gameOver={gameOver}
           ratingDelta={ratingDelta}
           onNewGame={() => navigate('/play')}
-          onReview={() => navigate(`/game/${gameId}/review`)}
+          onReview={!gameMeta?.variant || gameMeta.variant === 'standard' ? () => navigate(`/game/${gameId}/review`) : null}
           onRematch={myColor ? handleRematch : null}
           rematchLabel={
             rematchOfferFromOpp

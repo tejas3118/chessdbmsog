@@ -86,6 +86,124 @@ describe('Elo calculation', () => {
 });
 
 describe('GameService & ChallengeService multiplayer logic', () => {
+  it('preserves Chess960 starting position and castling through recovery and replay', () => {
+    const fen = 'r3k2r/8/8/8/8/8/8/R2K3R w KQkq - 0 1';
+    const game = gameRepo.createGame({
+      whiteUserId: u1, blackUserId: u2, timeControlId: tcBlitz.id,
+      isRated: false, variant: 'chess960', initialFen: fen,
+      whiteTimeMs: 180_000, blackTimeMs: 180_000,
+    });
+    gameService.bootRecovery();
+    gameService.makeMove({ gameId: game.id, userId: u1, from: 'd1', to: 'h1' });
+    gameService.cleanupTimers();
+    expect(gameService.bootRecovery().restored).toBe(1);
+    gameService.makeMove({ gameId: game.id, userId: u2, from: 'e8', to: 'a8' });
+    const replay = gameService.getGame(game.id, u1);
+    expect(replay.initial_fen).toBe(fen);
+    expect(replay.moves.map(m => [m.san, m.uci])).toEqual([['O-O', 'd1h1'], ['O-O-O', 'e8a8']]);
+    expect(replay.current_fen.split('/')[0]).toBe('2kr3r');
+    expect(replay.current_fen.split('/').at(-1).split(' ')[0]).toBe('R4RK1');
+  });
+
+  it('matches Chess960 players in one unrated game with a shared starting FEN', () => {
+    expect(gameService.joinQueue({ userId: u1, time_control_id: tcBlitz.id, variant: 'chess960' }).matched).toBe(false);
+    const match = gameService.joinQueue({ userId: u2, time_control_id: tcBlitz.id, variant: 'chess960', is_rated: true });
+    expect(match.game).toMatchObject({ variant: 'chess960', isRated: false });
+    expect(gameService.getGame(match.game.gameId, u1).initial_fen).toBe(match.game.fen);
+  });
+
+  it('restores Three-check counts on reconnect and exposes each replay position', () => {
+    const fen = '7k/8/8/8/8/8/8/K2Q4 w - - 0 1';
+    const game = gameRepo.createGame({
+      whiteUserId: u1, blackUserId: u2, timeControlId: tcBlitz.id,
+      isRated: false, variant: 'three_check', initialFen: fen,
+      whiteTimeMs: 180_000, blackTimeMs: 180_000,
+    });
+    gameService.bootRecovery();
+    const play = (uci, userId) => gameService.makeMove({
+      gameId: game.id, userId, from: uci.slice(0, 2), to: uci.slice(2, 4),
+    });
+    play('d1h5', u1);
+    play('h8g8', u2);
+    play('h5d5', u1);
+    expect(gameService.getGame(game.id, u1).check_counts).toEqual({ w: 2, b: 0 });
+
+    gameService.cleanupTimers();
+    expect(gameService.bootRecovery().restored).toBe(1);
+    const emit = vi.fn();
+    gameService.setIo({ to: () => ({ emit }) });
+    gameService.handleSocketConnect(u1);
+    expect(emit).toHaveBeenCalledWith('game:state', expect.objectContaining({
+      variant: 'three_check', checkCounts: { w: 2, b: 0 },
+    }));
+    gameService.setIo(null);
+    play('g8h8', u2);
+    const result = play('d5h5', u1);
+    expect(result).toMatchObject({ result: '1-0', termination: 'three_check' });
+    const replay = gameService.getGame(game.id, u1);
+    expect(replay.check_counts).toEqual({ w: 3, b: 0 });
+    expect(replay.moves.map(m => m.check_counts.w)).toEqual([1, 1, 2, 2, 3]);
+    expect(replay.termination).toBe('three_check');
+  });
+
+  it('matches Three-check only with Three-check and never rates it', () => {
+    expect(gameService.joinQueue({ userId: u1, time_control_id: tcBlitz.id, variant: 'three_check' }).matched).toBe(false);
+    const match = gameService.joinQueue({ userId: u2, time_control_id: tcBlitz.id, variant: 'three_check', is_rated: true });
+    expect(match.game).toMatchObject({ variant: 'three_check', isRated: false, checkCounts: { w: 0, b: 0 } });
+  });
+
+  it('wins on a legal king arrival in King of the Hill without rating changes', () => {
+    const start = gameService.startNewGame({
+      whiteUserId: u1, blackUserId: u2, timeControl: tcBlitz,
+      isRated: true, variant: 'king_of_the_hill',
+    });
+    expect(start.isRated).toBe(false);
+    const sequence = ['e2e4', 'a7a6', 'e1e2', 'b7b6', 'e2d3', 'h7h6', 'd3d4'];
+    let result;
+    sequence.forEach((uci, i) => {
+      result = gameService.makeMove({
+        gameId: start.gameId, userId: i % 2 ? u2 : u1,
+        from: uci.slice(0, 2), to: uci.slice(2, 4),
+      });
+    });
+    expect(result.result).toBe('1-0');
+    expect(result.termination).toBe('king_of_the_hill');
+    const game = gameRepo.findGameWithDetails(start.gameId);
+    expect(game.variant).toBe('king_of_the_hill');
+    expect(game.termination).toBe('king_of_the_hill');
+    expect(game.moves).toHaveLength(7);
+    expect(userRepo.getRatings(u1).find(r => r.category === 'blitz').rating).toBe(1200);
+  });
+
+  it('keeps standard chess running when a king reaches the centre', () => {
+    const start = gameService.startNewGame({
+      whiteUserId: u1, blackUserId: u2, timeControl: tcBlitz, isRated: false,
+    });
+    const sequence = ['e2e4', 'a7a6', 'e1e2', 'b7b6', 'e2d3', 'h7h6', 'd3d4'];
+    let result;
+    sequence.forEach((uci, i) => {
+      result = gameService.makeMove({
+        gameId: start.gameId, userId: i % 2 ? u2 : u1,
+        from: uci.slice(0, 2), to: uci.slice(2, 4),
+      });
+    });
+    expect(result.move.gameOver).toBe(false);
+    expect(gameRepo.findGameWithDetails(start.gameId).variant).toBe('standard');
+    expect(gameRepo.findGameWithDetails(start.gameId).status).toBe('active');
+  });
+
+  it('matches only the same variant and forces variant games to be unrated', () => {
+    const u3 = userRepo.createUserWithStartingRating({
+      username: 'p3', email: 'p3@x.com', passwordHash: 'h', displayName: 'P3', startingRating: 1200,
+    }).id;
+    expect(gameService.joinQueue({ userId: u1, time_control_id: tcBlitz.id, is_rated: false }).matched).toBe(false);
+    expect(gameService.joinQueue({ userId: u2, time_control_id: tcBlitz.id, variant: 'king_of_the_hill' }).matched).toBe(false);
+    const matched = gameService.joinQueue({ userId: u3, time_control_id: tcBlitz.id, variant: 'king_of_the_hill' });
+    expect(matched.matched).toBe(true);
+    expect(matched.game.variant).toBe('king_of_the_hill');
+    expect(matched.game.isRated).toBe(false);
+  });
+
   it('flags on timeout after both sides move once', () => {
     const start = gameService.startNewGame({
       whiteUserId: u1,

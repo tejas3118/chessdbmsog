@@ -105,6 +105,8 @@ export function AnalysisPage() {
   const { preferences } = useAuth();
   const [searchParams] = useSearchParams();
   const gameIdParam = searchParams.get('gameId');
+  const [allowedGameId, setAllowedGameId] = useState(null);
+  const [variantBlocked, setVariantBlocked] = useState(false);
   const engineRef = useRef(null);
 
   const [tab, setTab] = useState('analysis'); // 'analysis' | 'editor'
@@ -162,6 +164,12 @@ export function AnalysisPage() {
       .then((data) => {
         const g = data.game;
         if (!g) return;
+        if (g.variant && g.variant !== 'standard') {
+          setVariantBlocked(true);
+          return;
+        }
+        setVariantBlocked(false);
+        setAllowedGameId(gameIdParam);
         setInitialFen(g.initial_fen || START_FEN);
         const loaded = (g.moves || []).map((m) => ({
           ply: m.ply,
@@ -175,12 +183,13 @@ export function AnalysisPage() {
   }, [gameIdParam]);
 
   useEffect(() => {
+    if (gameIdParam && allowedGameId !== gameIdParam) return undefined;
     engineRef.current = createStockfishEngine();
     return () => {
       engineRef.current?.terminate();
       engineRef.current = null;
     };
-  }, []);
+  }, [gameIdParam, allowedGameId]);
 
   const positionStatus = useMemo(() => getPositionStatus(derived.fen), [derived.fen]);
 
@@ -189,7 +198,7 @@ export function AnalysisPage() {
   }, [derived.fen]);
 
   useEffect(() => {
-    if (tab !== 'analysis' || !engineRef.current) return undefined;
+    if (tab !== 'analysis' || !engineRef.current || (gameIdParam && allowedGameId !== gameIdParam)) return undefined;
 
     const reqId = ++searchReqIdRef.current;
     const targetFen = derived.fen;
@@ -238,7 +247,7 @@ export function AnalysisPage() {
       });
 
     return undefined;
-  }, [derived.fen, tab, positionStatus.isGameOver]);
+  }, [derived.fen, tab, positionStatus.isGameOver, gameIdParam, allowedGameId]);
 
   const getLegalTargets = useCallback(
     (sq) => {
@@ -354,6 +363,8 @@ export function AnalysisPage() {
       ? positionStatus.winner
       : '0.0'
     : formatScore(topLine);
+
+  if (variantBlocked) return <div className="card">Engine analysis is unavailable for variant games.</div>;
 
   return (
     <div className="grid" style={{ gap: '1.25rem' }}>

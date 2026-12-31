@@ -1,7 +1,7 @@
 export function createReviewRepository(db) {
   return {
     findGame(id) {
-      const game = db.prepare('SELECT id, status, white_user_id, black_user_id FROM games WHERE id = ?').get(id);
+      const game = db.prepare('SELECT id, status, variant, white_user_id, black_user_id FROM games WHERE id = ?').get(id);
       if (!game) return null;
       const moves = db.prepare('SELECT ply FROM moves WHERE game_id = ? ORDER BY ply').all(id);
       return { ...game, moves };

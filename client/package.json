@@ -17,6 +17,7 @@
     "@tiptap/react": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "chess.js": "^1.4.0",
+    "chessops": "^0.14.2",
     "flag-icons": "^7.10.0",
     "react": "^18.3.1",
     "react-chessboard": "^4.7.3",

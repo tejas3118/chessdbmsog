@@ -4,6 +4,9 @@ export function createReviewService({ reviewRepo }) {
   function finishedGame(id) {
     const game = reviewRepo.findGame(id);
     if (!game) throw new AppError(404, 'GAME_NOT_FOUND', 'Game not found.');
+    if (game.variant && game.variant !== 'standard') {
+      throw new AppError(400, 'VARIANT_REVIEW_UNAVAILABLE', 'Engine review is unavailable for variant games.');
+    }
     if (game.status !== 'finished') throw new AppError(409, 'GAME_NOT_FINISHED', 'A finished game is required.');
     return game;
   }

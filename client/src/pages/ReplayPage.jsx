@@ -8,6 +8,7 @@ import { PlayerCard } from '../components/chess/PlayerCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ReportButton } from '../components/ReportButton.jsx';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
+import { chess960View } from '../chess/chess960View.js';
 
 export function ReplayPage() {
   const { id } = useParams();
@@ -38,6 +39,7 @@ export function ReplayPage() {
         ply: m.ply,
         san: m.san,
         uci: m.uci,
+        checkCounts: m.check_counts,
       })),
     [game]
   );
@@ -61,6 +63,7 @@ export function ReplayPage() {
   }, [autoplay, viewPly, moves.length]);
 
   const derived = useMemo(() => {
+    if (game?.variant === 'chess960') return chess960View(game.initial_fen, moves, viewPly);
     const chess = game?.initial_fen ? new Chess(game.initial_fen) : new Chess();
     const verboseHistory = [];
     let lastMove = null;
@@ -93,7 +96,7 @@ export function ReplayPage() {
         <Link to="/games/archive" className="btn btn-secondary">
           Back to Archive
         </Link>
-        {game.status === 'finished' && <Link to={`/game/${game.id}/review`} className="btn btn-primary">Review</Link>}
+        {game.status === 'finished' && (!game.variant || game.variant === 'standard') && <Link to={`/game/${game.id}/review`} className="btn btn-primary">Review</Link>}
         {user && game.status === 'finished' && [game.white_username, game.black_username]
           .filter(name => name && name !== user.username)
           .map(name => <ReportButton key={name} username={name} gameId={game.id} />)}
@@ -130,6 +133,7 @@ export function ReplayPage() {
     <PlayerCard
       name={color === 'w' ? whiteName : blackName}
       color={color}
+      checks={game.variant === 'three_check' ? (moves[viewPly - 1]?.checkCounts?.[color] ?? 0) : null}
       captured={color === 'w' ? derived.capturedByWhite : derived.capturedByBlack}
       materialAdvantage={
         color === 'w'
@@ -200,12 +204,14 @@ export function ReplayPage() {
             <button type="button" className="btn btn-secondary" onClick={handleCopyFen}>
               {copyMsg || 'Copy FEN'}
             </button>
+            {(!game.variant || game.variant === 'standard') && <>
             <Link to={`/game/${game.id}/review`} className="btn btn-secondary">
               Review
             </Link>
             <Link to={`/analysis?gameId=${game.id}`} className="btn btn-secondary">
               Analyze
             </Link>
+            </>}
           </div>
         </div>
       </div>

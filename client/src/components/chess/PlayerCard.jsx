@@ -10,6 +10,7 @@ export function PlayerCard({
   captured = [],
   materialAdvantage = 0,
   isTurn = false,
+  checks = null,
 }) {
   const capturedColor = color === 'w' ? 'b' : 'w';
 
@@ -39,6 +40,9 @@ export function PlayerCard({
             }}
           />
           <strong>{name}</strong>
+          {checks != null && <span aria-label={`${checks} of 3 checks`} style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+            Checks {checks}/3
+          </span>}
           {rating != null && (
             <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
               ({rating})

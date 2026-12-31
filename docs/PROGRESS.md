@@ -19,3 +19,6 @@
 - [x] 16. Security and consistency audit, syllabus map, report pack and README
   - Fresh clone setup and HTTP checks passed on alternate ports. Browser UI
     verification remains pending. Audit findings are recorded in the report pack.
+- [x] Three-check variant with server-tracked checks, reconnect and replay support.
+- [x] Chess960 with server-generated starts, king-to-rook castling and replay.
+- [x] Independent scrolling for the Variants options panel.

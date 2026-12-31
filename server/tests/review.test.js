@@ -31,6 +31,11 @@ afterEach(() => db.close());
 describe('game review API', () => {
   const url = () => `/api/games/${gameId}/review`;
   const post = (body, who = cookie) => request(app).post(url()).set('Cookie', who).send(body);
+  it('does not offer engine reviews for variant games', async () => {
+    db.prepare("UPDATE games SET variant = 'king_of_the_hill', is_rated = 0 WHERE id = ?").run(gameId);
+    expect((await request(app).get(url())).status).toBe(400);
+    expect((await post(payload)).status).toBe(400);
+  });
   it('restricts writes and validates series and labels', async () => {
     expect((await post(payload, stranger)).status).toBe(403);
     expect((await post({ ...payload, eval_series: payload.eval_series.slice(0, 1) })).status).toBe(400);

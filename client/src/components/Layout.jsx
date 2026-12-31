@@ -108,6 +108,7 @@ export function Layout() {
   const [searchResults, setSearchResults] = useState(null);
   const searchWrapRef = useRef(null);
   const sidebarRef = useRef(null);
+  const gearMenuRef = useRef(null);
   const closeTimerRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -145,6 +146,7 @@ export function Layout() {
       if (e.key === 'Escape') {
         setActiveFlyout(null);
         setSidebarOpen(false);
+        setGearMenuOpen(false);
       }
     };
     const handleClickOutside = (e) => {
@@ -159,6 +161,15 @@ export function Layout() {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, []);
+
+  useEffect(() => {
+    if (!gearMenuOpen) return undefined;
+    const dismissOutsideGearMenu = (event) => {
+      if (!gearMenuRef.current?.contains(event.target)) setGearMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', dismissOutsideGearMenu);
+    return () => document.removeEventListener('pointerdown', dismissOutsideGearMenu);
+  }, [gearMenuOpen]);
 
   const handleAcceptChallenge = async () => {
     if (!incomingChallenge) return;
@@ -221,7 +232,7 @@ export function Layout() {
           { divider: true },
           { label: 'Stats', disabled: true, icon: 'stats' },
           { label: 'Tournaments', disabled: true, icon: 'leaderboard' },
-          { label: 'Variants', disabled: true, icon: 'puzzles' },
+          { label: 'Variants', to: '/variants', icon: 'puzzles' },
           { label: 'Game History', to: '/games/archive', icon: 'archive' },
         ],
       },
@@ -244,7 +255,7 @@ export function Layout() {
         icon: 'learn',
         matchPaths: [],
         items: [
-          { label: 'Lessons', disabled: true, icon: 'learn' },
+          { label: 'Lessons', to: '/learn', icon: 'learn' },
           { label: 'Play Coach', to: '/play/coach', icon: 'learn' },
           { label: 'Openings', to: '/learn/openings', icon: 'learn' },
         ],
@@ -590,7 +601,7 @@ export function Layout() {
               </button>
             )}
             {user && <NotificationBell compact={collapsed} />}
-            <div style={{ position: 'relative' }}>
+            <div ref={gearMenuRef} style={{ position: 'relative' }}>
               <button
                 type="button"
                 className="nav-item nav-btn nav-icon-only"

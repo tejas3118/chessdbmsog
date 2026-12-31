@@ -2,11 +2,28 @@ import { Chess } from 'chess.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/errors.js';
 import { calculateElo } from '../utils/elo.js';
+import { KingOfTheHillRules } from '../utils/kingOfTheHillRules.js';
+import { ThreeCheckRules } from '../utils/threeCheckRules.js';
+import { Chess960Rules } from '../utils/chess960Rules.js';
+
+const STANDARD = 'standard';
+const KING_OF_THE_HILL = 'king_of_the_hill';
+const THREE_CHECK = 'three_check';
+const CHESS960 = 'chess960';
+
+function createRules(variant, fen) {
+  if (variant === CHESS960) return new Chess960Rules(fen);
+  if (variant === THREE_CHECK) return new ThreeCheckRules(fen);
+  return variant === KING_OF_THE_HILL ? new KingOfTheHillRules(fen) : new Chess(fen);
+}
 
 const ABORT_TIMEOUT_MS = 30_000;
 const ABANDON_TIMEOUT_MS = 60_000;
 
 function hasInsufficientMatingMaterial(chess, color) {
+  if (chess instanceof Chess960Rules) {
+    return chess.position.hasInsufficientMaterial(color === 'w' ? 'white' : 'black');
+  }
   const board = chess.board();
   const pieces = [];
   for (let r = 0; r < 8; r++) {
@@ -22,7 +39,9 @@ function hasInsufficientMatingMaterial(chess, color) {
   return false;
 }
 
-function detectAutoEnding(chess) {
+function detectAutoEnding(chess, variant) {
+  const winner = chess.variantWinner?.();
+  if (winner) return { result: winner === 'w' ? '1-0' : '0-1', termination: variant };
   if (chess.isCheckmate()) {
     return {
       result: chess.turn() === 'w' ? '0-1' : '1-0',
@@ -82,6 +101,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       ply: idx + 1,
       san: m.san,
       uci: `${m.from}${m.to}${m.promotion || ''}`,
+      ...(game.variant === THREE_CHECK ? { checkCounts: m.checkCounts } : {}),
     }));
     return {
       gameId: game.id,
@@ -93,6 +113,8 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       blackUserId: game.blackUserId,
       timeControl: game.timeControl,
       isRated: game.isRated,
+      variant: game.variant,
+      ...(game.variant === THREE_CHECK ? { checkCounts: game.chess.checkCounts() } : {}),
       drawOfferBy: game.drawOfferBy,
       server_time: Date.now(),
     };
@@ -116,7 +138,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       const oppColor = flaggedColor === 'w' ? 'b' : 'w';
       active.clocks[flaggedColor] = 0;
 
-      if (hasInsufficientMatingMaterial(active.chess, oppColor)) {
+      if ([STANDARD, CHESS960].includes(active.variant) && hasInsufficientMatingMaterial(active.chess, oppColor)) {
         finishGame(active.id, {
           result: '1/2-1/2',
           termination: 'insufficient_material',
@@ -170,6 +192,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       blackUserId: game.blackUserId,
       timeControl: game.timeControl,
       isRated: game.isRated,
+      variant: game.variant,
       rematchOffers: new Set(),
     });
 
@@ -205,14 +228,16 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
     }
   }
 
-  function startNewGame({ whiteUserId, blackUserId, timeControl, isRated }) {
-    const chess = new Chess();
+  function startNewGame({ whiteUserId, blackUserId, timeControl, isRated, variant = STANDARD }) {
+    isRated = variant === STANDARD && Boolean(isRated);
+    const chess = createRules(variant);
     const baseMs = timeControl.base_seconds * 1000;
     const row = gameRepo.createGame({
       whiteUserId,
       blackUserId,
       timeControlId: timeControl.id,
       isRated,
+      variant,
       initialFen: chess.fen(),
       whiteTimeMs: baseMs,
       blackTimeMs: baseMs,
@@ -225,6 +250,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       blackUserId,
       timeControl,
       isRated: Boolean(isRated),
+      variant,
       clocks: { w: baseMs, b: baseMs },
       lastMoveAt: Date.now(),
       drawOfferBy: null,
@@ -297,7 +323,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       for (let j = i + 1; j < quickQueue.length; j++) {
         const b = quickQueue[j];
         if (a.userId === b.userId) continue;
-        if (a.timeControl.id !== b.timeControl.id || a.isRated !== b.isRated) continue;
+        if (a.timeControl.id !== b.timeControl.id || a.isRated !== b.isRated || a.variant !== b.variant) continue;
 
         const bUser = userRepo.findById(b.userId);
         if (!bUser || bUser.account_status !== 'active' || gameRepo.findActiveGameForUser(b.userId)) {
@@ -319,6 +345,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
             blackUserId: whiteFirst ? b.userId : a.userId,
             timeControl: a.timeControl,
             isRated: a.isRated,
+            variant: a.variant,
           });
           return game;
         }
@@ -337,7 +364,10 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
     }
   }
 
-  function joinQueue({ userId, time_control_id, base, increment, is_rated = true }) {
+  function joinQueue({ userId, time_control_id, base, increment, is_rated = true, variant = STANDARD }) {
+    if (![STANDARD, KING_OF_THE_HILL, THREE_CHECK, CHESS960].includes(variant)) {
+      throw new AppError(400, 'INVALID_VARIANT', 'Unknown game variant.');
+    }
     assertNotInActiveGame(userId);
     const user = userRepo.findById(userId);
     if (!user || user.account_status !== 'active') {
@@ -358,7 +388,8 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       userId,
       rating: myRating,
       timeControl: tc,
-      isRated: Boolean(is_rated),
+      isRated: variant === STANDARD && Boolean(is_rated),
+      variant,
       joinedAt: now,
     });
 
@@ -402,7 +433,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       if (remaining <= 0) {
         game.clocks[playerColor] = 0;
         const oppColor = playerColor === 'w' ? 'b' : 'w';
-        if (hasInsufficientMatingMaterial(game.chess, oppColor)) {
+        if ([STANDARD, CHESS960].includes(game.variant) && hasInsufficientMatingMaterial(game.chess, oppColor)) {
           return finishGame(game.id, {
             result: '1/2-1/2',
             termination: 'insufficient_material',
@@ -448,7 +479,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       blackTimeMs: game.clocks.b,
     });
 
-    const autoEnd = detectAutoEnding(game.chess);
+    const autoEnd = detectAutoEnding(game.chess, game.variant);
     const movePayload = {
       gameId: game.id,
       ply: newPly,
@@ -573,6 +604,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       blackUserId: info.whiteUserId,
       timeControl: info.timeControl,
       isRated: info.isRated,
+      variant: info.variant,
     });
   }
 
@@ -630,7 +662,8 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
     const aborted = gameRepo.abortStaleBootGames();
     const rows = gameRepo.findBootActiveGames();
     for (const row of rows) {
-      const chess = new Chess(row.initial_fen);
+      const variant = row.variant || STANDARD;
+      const chess = createRules(variant, row.initial_fen);
       for (const m of row.moves) {
         chess.move(m.san);
       }
@@ -647,6 +680,7 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
           increment_seconds: row.increment_seconds,
         },
         isRated: Boolean(row.is_rated),
+        variant,
         clocks: { w: row.white_time_ms, b: row.black_time_ms },
         lastMoveAt: Date.now(),
         drawOfferBy: null,
@@ -676,6 +710,14 @@ export function createGameService({ gameRepo, challengeRepo, userRepo, io = null
       viewerUserId !== game.black_user_id
     ) {
       throw new AppError(403, 'FORBIDDEN', 'Active games are private to participants.');
+    }
+    if (game.variant === THREE_CHECK) {
+      const rules = new ThreeCheckRules(game.initial_fen);
+      const moves = game.moves.map(move => {
+        rules.move(move.san);
+        return { ...move, check_counts: rules.checkCounts() };
+      });
+      return { ...game, moves, check_counts: rules.checkCounts() };
     }
     return game;
   }

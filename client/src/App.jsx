@@ -18,6 +18,7 @@ import { PlayComputerPage } from './pages/PlayComputerPage.jsx';
 import { PlayCoachPage } from './pages/PlayCoachPage.jsx';
 import { PlayLandingPage } from './pages/PlayLandingPage.jsx';
 import { PlayPage } from './pages/PlayPage.jsx';
+import { VariantsPage } from './pages/VariantsPage.jsx';
 import { ProfilePage } from './pages/ProfilePage.jsx';
 import { PuzzleLevelsPage } from './pages/PuzzleLevelsPage.jsx';
 import { PuzzleDailySetPage } from './pages/PuzzleDailySetPage.jsx';
@@ -89,6 +90,7 @@ export function App() {
             }
           />
           <Route path="/play/local" element={<LocalPlayPage />} />
+          <Route path="/variants" element={<ProtectedRoute><VariantsPage /></ProtectedRoute>} />
           <Route path="/game/:id" element={<LiveGamePage />} />
           <Route path="/game/:id/replay" element={<ReplayPage />} />
           <Route path="/game/:id/review" element={<GameReviewPage />} />

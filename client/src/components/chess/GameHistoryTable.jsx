@@ -76,7 +76,7 @@ function GameHistoryRows({ games, navigate, onDownload }) {
           const tooltip = opening ? `${opening.eco} ${opening.name}` : g.termination || undefined;
           return (
             <tr key={g.id} className="gh-row" title={tooltip} onClick={() => navigate(`/game/${g.id}/replay`)}>
-              <td><div className="gh-time-cell"><TimeClassIcon timeClass={g.time_class} /><span>{g.time_control_label}</span></div></td>
+              <td><div className="gh-time-cell"><TimeClassIcon timeClass={g.time_class} /><span>{g.time_control_label}</span>{g.variant === 'king_of_the_hill' && <small>King of the Hill</small>}{g.variant === 'three_check' && <small>Three-check</small>}{g.variant === 'chess960' && <small>Chess960</small>}</div></td>
               <td><div className="gh-players-cell">
                 <GamePlayerRow color="white" name={g.white_username || g.bot_name || 'Bot'} username={g.white_username} rating={g.white_username ? g.white_rating : g.bot_elo} avatarUrl={g.white_avatar_url} countryCode={g.white_country_code} />
                 <GamePlayerRow color="black" name={g.black_username || g.bot_name || 'Bot'} username={g.black_username} rating={g.black_username ? g.black_rating : g.bot_elo} avatarUrl={g.black_avatar_url} countryCode={g.black_country_code} />
@@ -84,7 +84,7 @@ function GameHistoryRows({ games, navigate, onDownload }) {
               <td><div className="gh-result-cell"><div className="gh-scores"><span>{scores[0]}</span><span>{scores[1]}</span></div>
                 {result && <span className={`gh-res-badge ${result}`} aria-label={result}>{result === 'win' ? '+' : result === 'loss' ? '−' : '½'}</span>}
               </div></td>
-              <td>{reviewed ? <div className="gh-accuracy-stack">
+              <td>{g.variant && g.variant !== 'standard' ? <span>—</span> : reviewed ? <div className="gh-accuracy-stack">
                 {[g.white_accuracy, g.black_accuracy].map((accuracy, i) => <span key={i}>{accuracy == null ? '—' : Number(accuracy).toFixed(1)}</span>)}
               </div> : <button type="button" className="btn btn-secondary gh-review-btn" onClick={(e) => { e.stopPropagation(); navigate(`/game/${g.id}/review`); }}>Review</button>}</td>
               <td>{Math.ceil((g.ply_count || 0) / 2)}</td>
