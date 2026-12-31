@@ -1,5 +1,7 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import Avatar from '../Avatar.jsx';
 import { findOpening } from '../../utils/analysisHelpers.js';
+import './GameHistoryTable.css';
 
 function TimeClassIcon({ timeClass }) {
   const props = {
@@ -47,23 +49,61 @@ function formatUtcToLocalDate(utcStr) {
   });
 }
 
-function PlayerRow({ color, name, rating, avatarUrl, countryCode }) {
+function GamePlayerRow({ color, name, username, rating, avatarUrl, countryCode }) {
   return (
     <div className="gh-player-row">
-      {avatarUrl && <img src={avatarUrl} alt="" className="gh-avatar" />}
-      <span
-        className={`gh-color-sq ${color === 'w' ? 'white' : 'black'}`}
-        aria-hidden="true"
-      />
-      <span className="gh-player-name">{name}</span>
+      <Avatar url={avatarUrl} name={name} size={30} shape="square" />
+      <span className={`gh-color-sq ${color}`} aria-label={color} />
+      {username ? (
+        <Link className="gh-player-name" to={`/member/${encodeURIComponent(username)}`} onClick={(e) => e.stopPropagation()}>{name}</Link>
+      ) : <span className="gh-player-name">{name}</span>}
       {rating != null && <span className="gh-rating">({rating})</span>}
-      {countryCode && (
-        <span
-          className={`fi fi-${countryCode.toLowerCase()}`}
-          title={countryCode.toUpperCase()}
-          aria-label={countryCode.toUpperCase()}
-        />
-      )}
+      {countryCode && <span className={`fi fi-${countryCode.toLowerCase()}`} title={countryCode.toUpperCase()} aria-label={countryCode.toUpperCase()} />}
+    </div>
+  );
+}
+
+function GameHistoryRows({ games, navigate, onDownload }) {
+  return (
+    <div className="gh-table-wrap game-history-table">
+      <table className="gh-table">
+        <thead><tr><th aria-label="Time control" /><th>Players</th><th>Result</th><th>Accuracy</th><th>Moves</th><th>Date</th><th aria-label="Download PGN" /></tr></thead>
+        <tbody>{games.map((g) => {
+          const scores = g.result === '1-0' ? ['1', '0'] : g.result === '0-1' ? ['0', '1'] : g.result === '1/2-1/2' ? ['½', '½'] : ['—', '—'];
+          const result = ['win', 'loss', 'draw'].includes(g.user_result) ? g.user_result : null;
+          const reviewed = g.white_accuracy != null || g.black_accuracy != null;
+          const opening = g.opening_moves ? findOpening(g.opening_moves.split(' ')) : null;
+          const tooltip = opening ? `${opening.eco} ${opening.name}` : g.termination || undefined;
+          return (
+            <tr key={g.id} className="gh-row" title={tooltip} onClick={() => navigate(`/game/${g.id}/replay`)}>
+              <td><div className="gh-time-cell"><TimeClassIcon timeClass={g.time_class} /><span>{g.time_control_label}</span></div></td>
+              <td><div className="gh-players-cell">
+                <GamePlayerRow color="white" name={g.white_username || g.bot_name || 'Bot'} username={g.white_username} rating={g.white_username ? g.white_rating : g.bot_elo} avatarUrl={g.white_avatar_url} countryCode={g.white_country_code} />
+                <GamePlayerRow color="black" name={g.black_username || g.bot_name || 'Bot'} username={g.black_username} rating={g.black_username ? g.black_rating : g.bot_elo} avatarUrl={g.black_avatar_url} countryCode={g.black_country_code} />
+              </div></td>
+              <td><div className="gh-result-cell"><div className="gh-scores"><span>{scores[0]}</span><span>{scores[1]}</span></div>
+                {result && <span className={`gh-res-badge ${result}`} aria-label={result}>{result === 'win' ? '+' : result === 'loss' ? '−' : '½'}</span>}
+              </div></td>
+              <td>{reviewed ? <div className="gh-accuracy-stack">
+                {[g.white_accuracy, g.black_accuracy].map((accuracy, i) => <span key={i}>{accuracy == null ? '—' : Number(accuracy).toFixed(1)}</span>)}
+              </div> : <button type="button" className="btn btn-secondary gh-review-btn" onClick={(e) => { e.stopPropagation(); navigate(`/game/${g.id}/review`); }}>Review</button>}</td>
+              <td>{Math.ceil((g.ply_count || 0) / 2)}</td>
+              <td className="gh-date">{formatUtcToLocalDate(g.started_at)}</td>
+              <td><button type="button" className="btn btn-secondary gh-pgn-btn" title="Download PGN" aria-label={`Download PGN for game ${g.id}`} onClick={(e) => onDownload(e, g)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+              </button></td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function GameHistoryFooter({ username }) {
+  return (
+    <div className="game-history-footer">
+      <Link to={`/games/archive?username=${encodeURIComponent(username)}`}>View All Games <span aria-hidden="true">›</span></Link>
     </div>
   );
 }
@@ -82,133 +122,5 @@ export function GameHistoryTable({ games }) {
     URL.revokeObjectURL(url);
   };
 
-  return (
-    <div className="gh-table-wrap">
-      <table className="gh-table">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Players</th>
-            <th>Result</th>
-            <th>Accuracy</th>
-            <th className="gh-col-hide-sm">Moves</th>
-            <th className="gh-col-hide-sm">Date</th>
-            <th aria-label="Download PGN" />
-          </tr>
-        </thead>
-        <tbody>
-          {games.map((g) => {
-            const opening = g.opening_moves
-              ? findOpening(g.opening_moves.split(' '))
-              : null;
-            const tooltip = opening
-              ? `${opening.eco} ${opening.name}`
-              : g.termination || undefined;
-
-            const whiteName = g.white_username || g.bot_name || 'Bot';
-            const blackName = g.black_username || g.bot_name || 'Bot';
-            const whiteRating = g.white_username ? g.white_rating : g.bot_elo;
-            const blackRating = g.black_username ? g.black_rating : g.bot_elo;
-
-            const badge =
-              g.user_result === 'win'
-                ? { label: 'Win', cls: 'win' }
-                : g.user_result === 'loss'
-                ? { label: 'Loss', cls: 'loss' }
-                : { label: 'Draw', cls: 'draw' };
-
-            const userAcc =
-              g.user_color === 'white' ? g.white_accuracy : g.black_accuracy;
-            const moveCount = Math.ceil((g.ply_count || 0) / 2);
-
-            return (
-              <tr
-                key={g.id}
-                className="gh-row"
-                title={tooltip}
-                onClick={() => navigate(`/game/${g.id}/replay`)}
-              >
-                <td>
-                  <div className="gh-time-cell">
-                    <TimeClassIcon timeClass={g.time_class} />
-                    <span>{g.time_control_label}</span>
-                  </div>
-                </td>
-                <td>
-                  <div className="gh-players-cell">
-                    <PlayerRow
-                      color="w"
-                      name={whiteName}
-                      rating={whiteRating}
-                      avatarUrl={g.white_avatar_url}
-                      countryCode={g.white_country_code}
-                    />
-                    <PlayerRow
-                      color="b"
-                      name={blackName}
-                      rating={blackRating}
-                      avatarUrl={g.black_avatar_url}
-                      countryCode={g.black_country_code}
-                    />
-                  </div>
-                </td>
-                <td>
-                  <div className="gh-result-cell">
-                    <span className={`gh-res-pill ${badge.cls}`}>
-                      {badge.label}
-                    </span>
-                  </div>
-                </td>
-                <td>
-                  {userAcc != null ? (
-                    <span className="gh-acc">{Number(userAcc).toFixed(1)}%</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-secondary gh-review-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/game/${g.id}/review`);
-                      }}
-                    >
-                      Review
-                    </button>
-                  )}
-                </td>
-                <td className="gh-col-hide-sm">{moveCount}</td>
-                <td className="gh-col-hide-sm gh-date">
-                  {formatUtcToLocalDate(g.started_at)}
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="btn btn-secondary gh-pgn-btn"
-                    title="Download PGN"
-                    aria-label={`Download PGN for game ${g.id}`}
-                    onClick={(e) => handleDownloadPgn(e, g)}
-                  >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="7 10 12 15 17 10" />
-                      <line x1="12" y1="15" x2="12" y2="3" />
-                    </svg>
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+  return <GameHistoryRows games={games} navigate={navigate} onDownload={handleDownloadPgn} />;
 }

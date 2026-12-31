@@ -1048,6 +1048,30 @@ textarea:-webkit-autofill {
   gap: 0.25rem;
   padding-top: 0.25rem;
 }
+.sidebar-footer-actions > .nav-icon-only { width: auto; flex: 0 0 auto; }
+
+.sidebar-default-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 5px;
+  background: #deddd9;
+}
+.sidebar-default-avatar img {
+  width: 100%;
+  height: 100%;
+  filter: grayscale(1) brightness(0.65);
+  opacity: 0.7;
+}
+
+.sidebar.collapsed .sidebar-footer-actions {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+}
 
 .nav-icon-only {
   padding: 0.4rem;

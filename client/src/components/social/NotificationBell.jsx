@@ -30,7 +30,7 @@ function getNotificationLink(n) {
   return '/friends';
 }
 
-export function NotificationBell() {
+export function NotificationBell({ compact = false }) {
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -86,7 +86,7 @@ export function NotificationBell() {
         className="btn btn-secondary"
         aria-label={`Notifications (${unreadCount} unread)`}
         onClick={() => setOpen((v) => !v)}
-        style={{ position: 'relative', padding: '0.4rem 0.7rem' }}
+        style={{ position: 'relative', padding: compact ? '0.4rem' : '0.35rem 0.45rem' }}
       >
         <svg
           width="18"
@@ -105,11 +105,18 @@ export function NotificationBell() {
         {unreadCount > 0 && (
           <span
             style={{
-              marginLeft: '0.35rem',
+              position: 'absolute',
+              top: '-0.4rem',
+              right: '-0.4rem',
+              display: 'grid',
+              placeItems: 'center',
+              minWidth: 18,
+              height: 18,
+              pointerEvents: 'none',
               background: 'var(--danger)',
               color: '#fff',
               borderRadius: 999,
-              padding: '0.05rem 0.42rem',
+              padding: '0 0.2rem',
               fontSize: '0.75rem',
               fontWeight: 800,
             }}
@@ -126,8 +133,7 @@ export function NotificationBell() {
           aria-label="Notifications"
           style={{
             position: 'absolute',
-            right: 0,
-            top: '110%',
+            ...(compact ? { left: '110%', bottom: 0 } : { right: 0, top: '110%' }),
             width: 310,
             maxHeight: 380,
             overflowY: 'auto',

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import Avatar from '../components/Avatar.jsx';
-import { GameHistoryTable } from '../components/chess/GameHistoryTable.jsx';
+import { GameHistoryFooter, GameHistoryTable } from '../components/chess/GameHistoryTable.jsx';
 import { ReportButton } from '../components/ReportButton.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -265,16 +265,14 @@ export function ProfilePage() {
               })}
             </div>
 
-            <section className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Game History</h2>
-                <Link to={`/games/archive?username=${encodeURIComponent(user.username)}`}>See More</Link>
-              </div>
+            <section className="card game-history-panel">
+              <h2 className="game-history-heading">Game History</h2>
               {recentGames.length === 0 ? (
                 <p style={{ margin: 0, color: 'var(--text-secondary)' }}>No completed games yet.</p>
               ) : (
                 <GameHistoryTable games={recentGames} />
               )}
+              <GameHistoryFooter username={user.username} />
             </section>
           </div>
 
@@ -311,16 +309,14 @@ export function ProfilePage() {
 
       {/* 3. Games Tab */}
       {activeTab === 'Games' && (
-        <section className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Recent Games</h2>
-            <Link to={`/games/archive?username=${encodeURIComponent(user.username)}`}>Full Archive</Link>
-          </div>
+        <section className="card game-history-panel">
+          <h2 className="game-history-heading">Game History</h2>
           {recentGames.length === 0 ? (
             <p style={{ margin: 0, color: 'var(--text-secondary)' }}>No completed games yet.</p>
           ) : (
             <GameHistoryTable games={recentGames} />
           )}
+          <GameHistoryFooter username={user.username} />
         </section>
       )}
 

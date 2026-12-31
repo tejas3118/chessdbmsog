@@ -4,6 +4,7 @@ import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useGameSocket } from '../hooks/useGameSocket.js';
 import { NotificationBell } from './social/NotificationBell.jsx';
+import Avatar from './Avatar.jsx';
 
 function NavIcon({ name, size = 22 }) {
   const colors = {
@@ -28,6 +29,7 @@ function NavIcon({ name, size = 22 }) {
     users: '#fbbf24',
     profile: '#e5e7eb',
     settings: '#9ca3af',
+    messages: '#9ca3af',
     logout: '#f87171',
   };
   const props = {
@@ -83,6 +85,8 @@ function NavIcon({ name, size = 22 }) {
       return <svg {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>;
     case 'profile':
       return <svg {...props}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>;
+    case 'messages':
+      return <svg {...props}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></svg>;
     case 'settings':
       return <svg {...props}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
     case 'logout':
@@ -560,7 +564,13 @@ export function Layout() {
             onClick={() => setSidebarOpen(false)}
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
-            <NavIcon name="profile" size={18} />
+            {user?.avatar_url ? (
+              <Avatar url={user.avatar_url} name={user.username} size={26} shape="square" />
+            ) : user ? (
+              <span className="sidebar-default-avatar" aria-hidden="true">
+                <img src={`${import.meta.env.BASE_URL}pieces/cburnett/wP.svg`} alt="" />
+              </span>
+            ) : <NavIcon name="profile" size={18} />}
             {!collapsed && <span className="nav-label">{user ? user.username : 'Profile'}</span>}
           </NavLink>
 
@@ -574,7 +584,12 @@ export function Layout() {
             >
               <NavIcon name="friends" size={18} />
             </NavLink>
-            {user && <NotificationBell />}
+            {user && (
+              <button type="button" className="nav-item nav-btn nav-icon-only" disabled title="Messages (coming soon)" aria-label="Messages (coming soon)">
+                <NavIcon name="messages" size={18} />
+              </button>
+            )}
+            {user && <NotificationBell compact={collapsed} />}
             <div style={{ position: 'relative' }}>
               <button
                 type="button"
@@ -591,8 +606,8 @@ export function Layout() {
                   role="menu"
                   style={{
                     position: 'absolute',
-                    bottom: '110%',
-                    left: 0,
+                    bottom: collapsed ? 0 : '110%',
+                    left: collapsed ? '110%' : 0,
                     minWidth: 210,
                     background: 'var(--bg-surface-2, #262421)',
                     border: '1px solid var(--border, #3c3a37)',

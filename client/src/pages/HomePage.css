@@ -1,0 +1,103 @@
+@import '../styles/nunitoSans.css';
+
+.home-dashboard {
+  --home-heading-font: 'Nunito Sans', 'Segoe UI', sans-serif;
+  gap: 1.75rem;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.home-dashboard .dash-header { padding: 0.35rem 0; }
+.home-dashboard .dash-username,
+.home-dashboard .dash-streak,
+.home-dashboard h2,
+.home-dashboard .btn,
+.home-dashboard .tc-btn,
+.home-dashboard .stat-value,
+.home-dashboard .stat-label,
+.home-dashboard .hero-meta-row strong {
+  font-family: var(--home-heading-font);
+}
+
+.home-dashboard .dash-username { font-size: 1.4rem; font-weight: 800; }
+.home-dashboard .dash-streak { font-size: 1.25rem; font-weight: 800; }
+.home-dashboard .hero-panel {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+}
+.home-dashboard .hero-grid { gap: 0.85rem; align-items: stretch; }
+.home-dashboard .home-actions {
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0;
+}
+.home-dashboard .hero-col-title { font-size: 1.35rem; font-weight: 800; }
+.home-dashboard .btn,
+.home-dashboard .tc-btn {
+  font-family: var(--home-heading-font);
+  font-size: 1rem;
+  font-weight: 750;
+}
+.home-dashboard .tc-btn { min-height: 2.8rem; }
+.home-dashboard .hero-start-btn { min-height: 3.5rem; font-size: 1.25rem; font-weight: 850; }
+.home-dashboard .hero-stack-btn { min-height: 3.25rem; padding: 0.75rem; gap: 0.7rem; }
+.home-dashboard .home-actions > div:last-child { gap: 0.6rem !important; }
+
+.home-dashboard .home-feature-card {
+  overflow: hidden;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--bg-surface-2);
+  container-type: inline-size;
+}
+.home-dashboard .hero-board-wrap { border: 0; border-radius: 0; }
+.home-dashboard .hero-meta-row {
+  padding: 0.5rem 0.7rem;
+  gap: 0.45rem;
+  flex: 1;
+  min-height: 2.75rem;
+  font-family: var(--home-heading-font);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.home-dashboard .hero-meta-row svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
+.home-dashboard .home-card-button {
+  min-height: 3rem;
+  margin: 0 0.65rem;
+  background: linear-gradient(180deg, #474540, #3e3c38);
+  border: 1px solid #56534d;
+  border-radius: 0.55rem;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4), 0 3px 6px rgba(0, 0, 0, 0.18);
+  color: var(--text-primary);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.home-dashboard .home-card-button:hover {
+  background: #504d47;
+  border-color: #68635a;
+}
+.home-dashboard .home-card-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.home-dashboard .ratings-row { gap: 1rem; }
+.home-dashboard .rating-pill { min-height: 4.5rem; padding: 0.9rem 1.15rem; }
+.home-dashboard .stat-label { font-size: 0.9rem; font-weight: 700; letter-spacing: 0.035em; }
+.home-dashboard .stat-value { font-weight: 900; }
+
+@media (max-width: 1000px) {
+  .home-dashboard .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1001px) {
+  .home-dashboard .hero-grid { grid-template-columns: minmax(0, 0.95fr) repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .home-dashboard { gap: 1.25rem; }
+  .home-dashboard .hero-grid { grid-template-columns: minmax(0, 1fr); }
+}

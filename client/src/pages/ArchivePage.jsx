@@ -137,7 +137,8 @@ export function ArchivePage() {
         </div>
       )}
 
-      <div className="card">
+      <div className="card game-history-panel">
+        <h2 className="game-history-heading">Game History</h2>
         {items.length === 0 && !loading ? (
           <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
             No finished games match these filters.
@@ -147,7 +148,7 @@ export function ArchivePage() {
         )}
 
         {nextCursor && (
-          <div style={{ marginTop: '1rem', textAlign: 'center' }}>
+          <div className="archive-load-more" style={{ marginTop: '1rem', textAlign: 'center' }}>
             <button
               type="button"
               className="btn btn-secondary"
