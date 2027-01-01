@@ -10,6 +10,7 @@ import { createAuthMiddleware } from './middleware/auth.js';
 import { createClubMiddleware } from './middleware/clubAuth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { createSessionRepository } from './repositories/sessionRepository.js';
+import { createPasswordResetRepository } from './repositories/passwordResetRepository.js';
 import { createUserRepository } from './repositories/userRepository.js';
 import { createChallengeRepository } from './repositories/challengeRepository.js';
 import { createBotRepository } from './repositories/botRepository.js';
@@ -44,6 +45,7 @@ import { createCourseService } from './services/courseService.js';
 import { createCourseRoutes } from './routes/courseRoutes.js';
 import { createOpeningRoutes } from './routes/openingRoutes.js';
 import { createAuthService } from './services/authService.js';
+import { createEmailService } from './services/emailService.js';
 import { createUserService } from './services/userService.js';
 import { createGameService } from './services/gameService.js';
 import { createChallengeService } from './services/challengeService.js';
@@ -54,7 +56,7 @@ import { createPuzzleService } from './services/puzzleService.js';
 import { createSocialService } from './services/socialService.js';
 import { AppError } from './utils/errors.js';
 
-export function createApp({ db, enableRateLimit = true } = {}) {
+export function createApp({ db, enableRateLimit = true, emailService: customEmailService } = {}) {
   const app = express();
 
   app.use(helmet());
@@ -80,6 +82,8 @@ export function createApp({ db, enableRateLimit = true } = {}) {
 
   const userRepo = createUserRepository(db);
   const sessionRepo = createSessionRepository(db);
+  const passwordResetRepo = createPasswordResetRepository(db);
+  const emailService = customEmailService || createEmailService();
   const challengeRepo = createChallengeRepository(db);
   const gameRepo = createGameRepository(db);
   const reviewService = createReviewService({ reviewRepo: createReviewRepository(db) });
@@ -91,7 +95,13 @@ export function createApp({ db, enableRateLimit = true } = {}) {
   const botRepo = createBotRepository(db);
   const clubRepo = createClubRepository(db);
 
-  const authService = createAuthService({ db, userRepo, sessionRepo });
+  const authService = createAuthService({
+    db,
+    userRepo,
+    sessionRepo,
+    passwordResetRepo,
+    emailService,
+  });
   const userService = createUserService({ db, userRepo, sessionRepo, clubRepo });
   const notificationService = createNotificationService({ notificationRepo });
   const gameService = createGameService({ gameRepo, challengeRepo, userRepo });
@@ -177,9 +187,26 @@ export function createApp({ db, enableRateLimit = true } = {}) {
     }
   );
 
+  const otpLimiter = enableRateLimit
+    ? rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 10,
+        standardHeaders: true,
+        legacyHeaders: false,
+        handler: (_req, res) => {
+          res.status(429).json({
+            error: {
+              code: 'RATE_LIMITED',
+              message: 'Too many password reset attempts. Please try again later.',
+            },
+          });
+        },
+      })
+    : null;
+
   app.use(
     '/api/auth',
-    createAuthRoutes({ authService, authMiddleware, authLimiter })
+    createAuthRoutes({ authService, authMiddleware, authLimiter, otpLimiter })
   );
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   app.use('/api/uploads', express.static(path.resolve(__dirname, '../uploads')));
@@ -220,6 +247,7 @@ export function createApp({ db, enableRateLimit = true } = {}) {
 
   app.locals.services = {
     authService,
+    emailService,
     userService,
     gameService,
     challengeService,

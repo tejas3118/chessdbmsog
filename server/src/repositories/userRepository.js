@@ -25,6 +25,16 @@ export function createUserRepository(db) {
         .get(id);
     },
 
+    findAuthByEmail(email) {
+      return db
+        .prepare(
+          `SELECT id, username, email, password_hash, role, account_status
+           FROM users
+           WHERE LOWER(email) = LOWER(?)`
+        )
+        .get(email);
+    },
+
     findAuthByUsernameOrEmail(identifier) {
       return db
         .prepare(

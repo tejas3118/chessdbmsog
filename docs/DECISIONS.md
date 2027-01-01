@@ -49,3 +49,7 @@ Saving replaces the existing review and updates all move classifications in one 
 
 
 npm audit: 4 client advisories (vite/esbuild dev server, react-router). Fixes need major upgrades, deferred to polish phase. Low risk for a local project.
+
+## Forgot Password OTP & Login Success Animation
+- **OTP flow**: Uses 3 rate-limited endpoints (`POST /api/auth/forgot-password`, `/verify-reset-otp`, `/reset-password`) backed by `password_reset_otps` (migration `018_password_resets.sql`). Both the 6-digit OTP (salted with `userId`) and single-use reset token are HMAC-SHA256 hashed with `SESSION_SECRET`; OTP locks after 5 wrong attempts and expires in `OTP_TTL_MINUTES` (default 10 min). Resetting updates the password and revokes all active sessions in one transaction.
+- **Email delivery**: Optional SMTP configuration (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) in `server/src/config/env.js` via `nodemailer`. When SMTP vars are omitted in development, OTPs log to the server console so local testing works without breaking startup; production refuses to log OTPs without SMTP.

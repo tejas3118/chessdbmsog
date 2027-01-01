@@ -1,6 +1,12 @@
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
-import { generateSessionToken, hashSessionToken } from '../utils/crypto.js';
+import {
+  generateOtp,
+  generateSessionToken,
+  hashOtp,
+  hashSessionToken,
+  safeHexEqual,
+} from '../utils/crypto.js';
 import { AppError } from '../utils/errors.js';
 
 const SKILL_RATINGS = {
@@ -9,7 +15,10 @@ const SKILL_RATINGS = {
   advanced: 1600,
 };
 
-export function createAuthService({ db, userRepo, sessionRepo }) {
+const GENERIC_RESET_MESSAGE =
+  'If an account with that email exists, a 6-digit verification code has been sent.';
+
+export function createAuthService({ db, userRepo, sessionRepo, passwordResetRepo, emailService }) {
   function issueSession(userId, deviceInfo) {
     const token = generateSessionToken();
     const tokenHash = hashSessionToken(token);
@@ -74,6 +83,137 @@ export function createAuthService({ db, userRepo, sessionRepo }) {
 
     logoutAll(userId) {
       sessionRepo.revokeAllForUser(userId);
+    },
+
+    async requestPasswordReset({ email }) {
+      const normalizedEmail = email.trim();
+      const authUser = userRepo.findAuthByEmail(normalizedEmail);
+      if (!authUser || authUser.account_status !== 'active') {
+        return { ok: true, message: GENERIC_RESET_MESSAGE };
+      }
+
+      const otp = generateOtp();
+      const otpHash = hashOtp(authUser.id, otp);
+      const ttlMinutes = env.OTP_TTL_MINUTES;
+
+      const storeOtp = db.transaction(() => {
+        passwordResetRepo.invalidateActiveForUser(authUser.id);
+        passwordResetRepo.createOtp({
+          userId: authUser.id,
+          otpHash,
+          ttlMinutes,
+          maxAttempts: 5,
+        });
+      });
+      storeOtp();
+
+      try {
+        await emailService.sendPasswordResetOtp({
+          to: authUser.email,
+          username: authUser.username,
+          otp,
+          expiresMinutes: ttlMinutes,
+        });
+      } catch (err) {
+        const hint =
+          err?.code === 'EAUTH'
+            ? ' SMTP authentication failed (for Gmail, use a 16-character App Password).'
+            : '';
+        console.error(`Failed to send password reset email (${err?.code || 'ERROR'}).${hint}`);
+        throw new AppError(
+          503,
+          'EMAIL_DELIVERY_FAILED',
+          'Could not send verification email right now. Please try again later.'
+        );
+      }
+
+      return { ok: true, message: GENERIC_RESET_MESSAGE };
+    },
+
+    verifyPasswordResetOtp({ email, otp }) {
+      const normalizedEmail = email.trim();
+      const authUser = userRepo.findAuthByEmail(normalizedEmail);
+      if (!authUser || authUser.account_status !== 'active') {
+        throw new AppError(400, 'INVALID_OTP', 'Invalid or expired verification code.');
+      }
+
+      const record = passwordResetRepo.findLatestActiveByUser(authUser.id);
+      if (!record) {
+        throw new AppError(400, 'INVALID_OTP', 'Invalid or expired verification code.');
+      }
+
+      if (record.attempts >= record.max_attempts) {
+        passwordResetRepo.markUsed(record.id);
+        throw new AppError(
+          400,
+          'OTP_LOCKED',
+          'Too many failed attempts. Please request a new verification code.'
+        );
+      }
+
+      const candidateHash = hashOtp(authUser.id, otp.trim());
+      if (!safeHexEqual(candidateHash, record.otp_hash)) {
+        const updated = passwordResetRepo.incrementAttempts(record.id);
+        if (updated && updated.attempts >= updated.max_attempts) {
+          passwordResetRepo.markUsed(record.id);
+          throw new AppError(
+            400,
+            'OTP_LOCKED',
+            'Too many failed attempts. Please request a new verification code.'
+          );
+        }
+        throw new AppError(400, 'INVALID_OTP', 'Invalid or expired verification code.');
+      }
+
+      const resetToken = generateSessionToken();
+      const resetTokenHash = hashSessionToken(resetToken);
+      const updated = passwordResetRepo.markVerifiedWithResetToken({
+        id: record.id,
+        resetTokenHash,
+        ttlMinutes: env.OTP_TTL_MINUTES,
+      });
+
+      if (!updated) {
+        throw new AppError(400, 'INVALID_OTP', 'Invalid or expired verification code.');
+      }
+
+      return { ok: true, resetToken };
+    },
+
+    async resetPassword({ email, resetToken, newPassword }) {
+      const normalizedEmail = email.trim();
+      const authUser = userRepo.findAuthByEmail(normalizedEmail);
+      if (!authUser || authUser.account_status !== 'active') {
+        throw new AppError(
+          400,
+          'INVALID_RESET_TOKEN',
+          'Invalid or expired reset session. Please request a new code.'
+        );
+      }
+
+      const resetTokenHash = hashSessionToken(resetToken.trim());
+      const record = passwordResetRepo.findActiveByResetTokenHash(resetTokenHash);
+      if (!record || record.user_id !== authUser.id) {
+        throw new AppError(
+          400,
+          'INVALID_RESET_TOKEN',
+          'Invalid or expired reset session. Please request a new code.'
+        );
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, env.BCRYPT_ROUNDS);
+
+      const commitReset = db.transaction(() => {
+        passwordResetRepo.markUsed(record.id);
+        userRepo.updatePasswordHash(authUser.id, passwordHash);
+        sessionRepo.revokeAllForUser(authUser.id);
+      });
+      commitReset();
+
+      return {
+        ok: true,
+        message: 'Password updated successfully. You can now log in with your new password.',
+      };
     },
 
     authenticateToken(token) {

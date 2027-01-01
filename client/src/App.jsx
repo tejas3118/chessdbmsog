@@ -14,6 +14,7 @@ import { LeaderboardPage } from './pages/LeaderboardPage.jsx';
 import { LiveGamePage } from './pages/LiveGamePage.jsx';
 import { LocalPlayPage } from './pages/LocalPlayPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage.jsx';
 import { PlayComputerPage } from './pages/PlayComputerPage.jsx';
 import { PlayCoachPage } from './pages/PlayCoachPage.jsx';
 import { PlayLandingPage } from './pages/PlayLandingPage.jsx';
@@ -39,6 +40,7 @@ export function App() {
     <AuthProvider>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/register" element={<RegisterPage />} />
 
         <Route element={<Layout />}>

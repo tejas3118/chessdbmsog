@@ -27,6 +27,24 @@ const loginSchema = z.object({
   rememberMe: z.boolean().optional(),
 });
 
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address'),
+});
+
+const verifyResetOtpSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address'),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+});
+
+const resetPasswordSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address'),
+  resetToken: z.string().trim().min(10, 'Invalid reset session'),
+  newPassword: passwordRule,
+});
+
 function setSessionCookie(res, token, rememberMe = true) {
   const options = {
     httpOnly: true,
@@ -49,9 +67,10 @@ function clearSessionCookie(res) {
   });
 }
 
-export function createAuthRoutes({ authService, authMiddleware, authLimiter }) {
+export function createAuthRoutes({ authService, authMiddleware, authLimiter, otpLimiter }) {
   const router = Router();
   const limitMiddleware = authLimiter ? [authLimiter] : [];
+  const otpLimitMiddleware = otpLimiter ? [otpLimiter] : limitMiddleware;
 
   router.post(
     '/register',
@@ -100,6 +119,49 @@ export function createAuthRoutes({ authService, authMiddleware, authLimiter }) {
     clearSessionCookie(res);
     res.json({ ok: true });
   });
+
+  router.post(
+    '/forgot-password',
+    ...otpLimitMiddleware,
+    validateBody(forgotPasswordSchema),
+    async (req, res, next) => {
+      try {
+        const result = await authService.requestPasswordReset(req.validatedBody);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/verify-reset-otp',
+    ...otpLimitMiddleware,
+    validateBody(verifyResetOtpSchema),
+    (req, res, next) => {
+      try {
+        const result = authService.verifyPasswordResetOtp(req.validatedBody);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/reset-password',
+    ...otpLimitMiddleware,
+    validateBody(resetPasswordSchema),
+    async (req, res, next) => {
+      try {
+        const result = await authService.resetPassword(req.validatedBody);
+        clearSessionCookie(res);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   return router;
 }

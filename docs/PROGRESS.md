@@ -28,4 +28,5 @@
   passed. YouTube metadata verification runs when `npm --prefix server run courses:seed`
   is invoked. Network failures import with placeholder metadata and are reported
   as unverified. Rerun to fill missing metadata.
+- [x] Forgot password with email 6-digit OTP verification (migration 018) and login success animation.
 
