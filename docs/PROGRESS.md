@@ -22,3 +22,10 @@
 - [x] Three-check variant with server-tracked checks, reconnect and replay support.
 - [x] Chess960 with server-generated starts, king-to-rook castling and replay.
 - [x] Independent scrolling for the Variants options panel.
+
+- [x] Courses catalog, enrollment, lesson progress, reviews and repeatable seed.
+  Migration 017 matches the live schema. SQLite integrity and foreign-key checks
+  passed. YouTube metadata verification runs when `npm --prefix server run courses:seed`
+  is invoked. Network failures import with placeholder metadata and are reported
+  as unverified. Rerun to fill missing metadata.
+

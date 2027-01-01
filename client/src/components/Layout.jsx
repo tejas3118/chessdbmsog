@@ -266,7 +266,7 @@ export function Layout() {
         icon: 'train',
         matchPaths: ['/analysis'],
         items: [
-          { label: 'Courses', disabled: true, icon: 'learn' },
+          { label: 'Courses', to: '/courses', icon: 'learn' },
           { label: 'Analysis', to: '/analysis', icon: 'analysis' },
           { label: 'Classroom', disabled: true, icon: 'learn' },
           { label: 'Endgames', disabled: true, icon: 'train' },

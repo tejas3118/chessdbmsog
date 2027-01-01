@@ -88,3 +88,23 @@ erDiagram
   4. 1:N relationships (`sessions`, `bots`) -> FK placed on the `N` side.
   5. N:M relationships (`puzzle_themes`, `club_members`, `tournament_players`) -> associative tables with composite PKs.
   6. Specialization (`staff_profiles`) -> separate table sharing `user_id` PK/FK.
+
+## Courses
+
+```mermaid
+erDiagram
+  courses ||--o{ course_lessons : contains
+  lessons ||--o{ course_lessons : appears_in
+  users ||--o{ enrollments : enrolls
+  courses ||--o{ enrollments : has
+  users ||--o{ course_reviews : writes
+  courses ||--o{ course_reviews : receives
+  users ||--o{ lesson_progress : tracks
+  lessons ||--o{ lesson_progress : records
+```
+
+`course_lessons` records lesson order within each course. Enrollment and review
+rows use the user/course pair as their key. Review triggers require an enrollment.
+The `v_course_completion` view derives each enrolled user's completion percentage
+from the course's lessons and existing lesson progress.
+

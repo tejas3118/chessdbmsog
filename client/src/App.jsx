@@ -24,6 +24,7 @@ import { PuzzleLevelsPage } from './pages/PuzzleLevelsPage.jsx';
 import { PuzzleDailySetPage } from './pages/PuzzleDailySetPage.jsx';
 import { PuzzleRushPage } from './pages/PuzzleRushPage.jsx';
 import { PuzzleCustomPage } from './pages/PuzzleCustomPage.jsx';
+import { CoursesPage, CourseDetailPage } from './pages/CoursesPage.jsx';
 import { LessonsPage } from './pages/LessonsPage.jsx';
 import { LessonDetailPage } from './pages/LessonDetailPage.jsx';
 import { OpeningsPage } from './pages/OpeningsPage.jsx';
@@ -100,6 +101,8 @@ export function App() {
           <Route path="/puzzles/daily" element={<PuzzleDailySetPage />} />
           <Route path="/puzzles/rush" element={<PuzzleRushPage />} />
           <Route path="/puzzles/custom" element={<PuzzleCustomPage />} />
+          <Route path="/courses" element={<CoursesPage />} />
+          <Route path="/courses/:id" element={<CourseDetailPage />} />
           <Route path="/learn" element={<LessonsPage />} />
           <Route path="/learn/:id" element={<LessonDetailPage />} />
           <Route path="/learn/openings" element={<OpeningsPage />} />

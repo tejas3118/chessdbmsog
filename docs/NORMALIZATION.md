@@ -68,3 +68,21 @@ Includes step-by-step normalization walkthroughs and documents deliberate denorm
 | `games.white_time_ms`, `black_time_ms` | Derivable from `base_seconds` + increments minus `SUM(moves.time_spent_ms)` | Instant clock state on reconnect or live broadcast | Must stay synced with `moves.time_spent_ms` | Updated atomically in the move-submission transaction |
 | `users.streak_days` | Derivable from daily activity/game timestamps | Fast `/home` dashboard header without scanning history | Can become stale if a day is missed | Updated via service logic on daily activity/login and verified against `last_online_at` |
 | `users.profile_views` | Counter instead of an event log table | Avoids storing millions of page-view rows | No per-viewer audit trail | Incremented atomically via `SET profile_views = profile_views + 1` |
+
+## Courses
+
+Course metadata is stored once in `courses`. The `course_lessons` junction
+stores each lesson's position in a particular course, allowing lessons to be
+reused without duplicating lesson details. Its key determines the position,
+and a unique constraint prevents duplicate positions within a course.
+
+`enrollments` and `course_reviews` each use `(user_id, course_id)` as a
+composite key. A review's rating and text depend on that complete key.
+Completion is derived in `v_course_completion` from `lesson_progress`,
+avoiding a stored percentage that could drift.
+
+The index `idx_course_lessons_lesson` supports reverse lookups by lesson ID.
+On the migration test copy, `EXPLAIN QUERY PLAN SELECT course_id FROM
+course_lessons WHERE lesson_id=?` reported a covering-index scan before
+the index and a search using `idx_course_lessons_lesson` afterward.
+

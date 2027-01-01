@@ -21,6 +21,7 @@
     "puzzles:export": "node scripts/export-puzzles.js",
     "puzzles:seed": "node scripts/seed-puzzles.js",
     "lessons:seed": "node scripts/seed-lessons.js",
+    "courses:seed": "node scripts/seed-courses.js",
     "openings:import": "node scripts/import-openings.js",
     "test": "vitest run"
   },

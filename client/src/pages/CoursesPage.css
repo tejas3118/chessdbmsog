@@ -1,0 +1,29 @@
+.courses-page{max-width:1320px;margin:0 auto;color:var(--text-primary);padding:1rem}
+.courses-page h1{margin:0 0 1.4rem;font-size:2rem}
+.courses-layout{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(210px,1fr);gap:1.6rem;align-items:start}
+.courses-main,.course-panel,.course-card{background:var(--bg-card,#262724);border-radius:8px}
+.courses-main{padding:0 1.2rem 1.2rem;min-height:420px}
+.course-tabs{display:flex;margin:0 -1.2rem 1.5rem}
+.course-tabs button{flex:1;padding:1.2rem;border:0;background:var(--bg-secondary,#222);color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.course-tabs button[aria-selected=true]{background:transparent;color:var(--accent,#81b64c)}
+.course-empty{text-align:center;padding:1rem 0 2.5rem}
+.course-pawn{font-size:8rem;color:var(--text-muted,#777);line-height:1.3}
+.course-empty p,.course-card span,.course-panel p{color:var(--text-secondary,#aaa)}
+.course-panel{padding:1rem;display:grid;gap:1rem}
+.course-panel h3,.course-panel p{margin:0}
+.course-panel label,.course-detail form label{display:grid;gap:.5rem}
+.course-panel select,.course-search input,.course-detail select,.course-detail textarea{width:100%;padding:.7rem;border:1px solid #666;border-radius:6px;background:var(--bg-secondary,#30312e);color:inherit;font:inherit}
+.course-count{margin:1rem 0;font-weight:600}
+.course-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.course-card{display:flex;flex-direction:column;gap:.6rem;padding:.85rem;text-decoration:none;color:inherit;min-width:0}
+.course-card:hover{outline:1px solid var(--accent,#81b64c)}
+.course-card img,.course-detail-header img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px}
+.course-card strong{font-size:1.2rem}
+.course-card-meta{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-top:auto;padding-top:1rem;font-size:.85rem}
+.course-progress{height:6px;background:#555;border-radius:6px;overflow:hidden}.course-progress i{display:block;height:100%;background:#81b64c}
+.course-detail-header{display:flex;gap:1.5rem;align-items:start}.course-detail-header img{max-width:320px}
+.course-lessons li{padding:.6rem}.course-lessons button{margin-left:1rem}
+.course-detail form{display:grid;gap:.8rem;max-width:500px}
+@media(max-width:760px){.courses-layout{grid-template-columns:1fr}.courses-aside{grid-row:1}.course-detail-header{flex-direction:column}}
+@media(max-width:480px){.course-grid{grid-template-columns:1fr}}
+
