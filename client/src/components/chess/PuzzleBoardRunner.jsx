@@ -1,6 +1,8 @@
 import { useBoardStyleProps } from '../../hooks/useBoardStyleProps.js';
+import { useBoardAnimations } from '../../hooks/useBoardAnimations.js';
 import { useChessSounds } from '../../hooks/useChessSounds.js';
 import { getIllegalMoveMessage, notifyIllegalMove } from '../../utils/illegalMove.js';
+import { BoardEffectOverlays } from './BoardEffectOverlays.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
@@ -79,8 +81,17 @@ export function PuzzleBoardRunner({
   const [retryRequired, setRetryRequired] = useState(false);
   const [inputLocked, setInputLocked] = useState(false);
   const [selectedSq, setSelectedSq] = useState(null);
+  const [lastMove, setLastMove] = useState(null);
+  const boardRef = useRef(null);
   const preMistakeFenRef = useRef(null);
   const timersRef = useRef([]);
+  const {
+    animationDuration,
+    captured,
+    promotion,
+    illegalFlash,
+    triggerIllegalShake,
+  } = useBoardAnimations({ fen, containerRef: boardRef });
 
   const clearTimers = () => {
     for (const id of timersRef.current) clearTimeout(id);
@@ -103,6 +114,7 @@ export function PuzzleBoardRunner({
     setRetryRequired(false);
     setInputLocked(false);
     setSelectedSq(null);
+    setLastMove(null);
 
     apiFetch('/api/puzzles/seen', {
       method: 'POST',
@@ -114,8 +126,9 @@ export function PuzzleBoardRunner({
       try {
         const c = new Chess(puzzle.fen);
         const uci = puzzle.moves[0];
-        c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
+        const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
         setFen(c.fen());
+        if (m) setLastMove({ from: m.from, to: m.to });
         setMoveIdx(1);
       } catch {
         // ignore
@@ -138,8 +151,32 @@ export function PuzzleBoardRunner({
 
   const canInteract = status === 'playing' && !showingSolution && moveIdx > 0 && !inputLocked && !retryRequired;
 
+  const checkSquare = useMemo(() => {
+    try {
+      const c = new Chess(fen);
+      if (!c.inCheck()) return null;
+      const turnColor = c.turn();
+      const board = c.board();
+      for (let r = 0; r < 8; r += 1) {
+        for (let col = 0; col < 8; col += 1) {
+          const sq = board[r][col];
+          if (sq && sq.type === 'k' && sq.color === turnColor) {
+            return sq.square;
+          }
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }, [fen]);
+
   const customSquareStyles = useMemo(() => {
     const styles = {};
+    if (lastMove) {
+      styles[lastMove.from] = { backgroundColor: 'rgba(255, 255, 51, 0.35)' };
+      styles[lastMove.to] = { backgroundColor: 'rgba(255, 255, 51, 0.45)' };
+    }
     if (selectedSq && canInteract) {
       try {
         const c = new Chess(fen);
@@ -174,7 +211,7 @@ export function PuzzleBoardRunner({
       };
     }
     return styles;
-  }, [selectedSq, canInteract, fen, allowHelp, hintStep, moveIdx, puzzle.moves, feedbackSq]);
+  }, [lastMove, selectedSq, canInteract, fen, allowHelp, hintStep, moveIdx, puzzle.moves, feedbackSq]);
 
   const handleRetry = () => {
     if (preMistakeFenRef.current) {
@@ -187,6 +224,7 @@ export function PuzzleBoardRunner({
     setRetryRequired(false);
     setInputLocked(false);
     setSelectedSq(null);
+    setLastMove(null);
   };
 
   const onSquareClick = (square) => {
@@ -230,11 +268,14 @@ export function PuzzleBoardRunner({
       if (!result.valid) {
         const msg = getIllegalMoveMessage({ fen, from: sourceSquare, to: targetSquare });
         if (msg) {
+          triggerIllegalShake(sourceSquare);
           playSound('illegal');
           notifyIllegalMove(msg);
         }
         return false;
       }
+
+      setLastMove({ from: sourceSquare, to: targetSquare });
 
       if (result.outcome === 'incorrect') {
         const nextMistakes = mistakes + 1;
@@ -290,12 +331,13 @@ export function PuzzleBoardRunner({
       const t = setTimeout(() => {
         try {
           const c2 = new Chess(result.fen);
-          c2.move({
+          const reply = c2.move({
             from: replyUci.slice(0, 2),
             to: replyUci.slice(2, 4),
             promotion: replyUci.slice(4) || undefined,
           });
           setFen(c2.fen());
+          if (reply) setLastMove({ from: reply.from, to: reply.to });
           setMoveIdx(nextIdx + 1);
           setInputLocked(false);
           if (nextIdx + 1 >= puzzle.moves.length) {
@@ -338,10 +380,11 @@ export function PuzzleBoardRunner({
       try {
         const c = new Chess(curFen);
         const uci = puzzle.moves[idx];
-        c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
+        const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
         curFen = c.fen();
         idx += 1;
         setFen(curFen);
+        if (m) setLastMove({ from: m.from, to: m.to });
         setMoveIdx(idx);
         if (idx < puzzle.moves.length) {
           timersRef.current.push(setTimeout(step, 1000));
@@ -368,7 +411,7 @@ export function PuzzleBoardRunner({
 
   return (
     <div className="puzzle-board-stack">
-      <div className="puzzle-board-frame">
+      <div ref={boardRef} className="puzzle-board-frame" style={{ position: 'relative' }}>
         <Chessboard
           {...boardStyleProps}
           id={`puzzle-${puzzle.id}`}
@@ -377,8 +420,15 @@ export function PuzzleBoardRunner({
           onPieceDrop={onPieceDrop}
           onSquareClick={onSquareClick}
           arePiecesDraggable={canInteract}
-          animationDuration={400}
+          animationDuration={animationDuration}
           customSquareStyles={customSquareStyles}
+        />
+        <BoardEffectOverlays
+          orientation={orientation}
+          checkSquare={checkSquare}
+          captured={captured}
+          promotion={promotion}
+          illegalFlash={illegalFlash}
         />
       </div>
 

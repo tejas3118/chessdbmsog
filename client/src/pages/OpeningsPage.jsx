@@ -1,6 +1,8 @@
 import { useBoardStyleProps } from '../hooks/useBoardStyleProps.js';
+import { useBoardAnimations } from '../hooks/useBoardAnimations.js';
 import { useChessSounds } from '../hooks/useChessSounds.js';
 import { getIllegalMoveMessage, notifyIllegalMove } from '../utils/illegalMove.js';
+import { BoardEffectOverlays } from '../components/chess/BoardEffectOverlays.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Chess } from 'chess.js';
@@ -27,6 +29,7 @@ export function OpeningsPage() {
   const navigate = useNavigate();
   const boardStyleProps = useBoardStyleProps();
   const { playSound } = useChessSounds();
+  const boardWrapRef = useRef(null);
   const [search, setSearch] = useState('');
   const [families, setFamilies] = useState([]);
   const [selectedFamily, setSelectedFamily] = useState('');
@@ -369,7 +372,32 @@ export function OpeningsPage() {
   };
 
   const currentFen = tryFen || fens[Math.min(ply, fens.length - 1)];
+  const {
+    animationDuration,
+    captured,
+    promotion,
+    illegalFlash,
+    triggerIllegalShake,
+  } = useBoardAnimations({ fen: currentFen, containerRef: boardWrapRef });
   const evalState = useEvalBar(currentFen, Boolean(selectedFamily) && evalOn && !practiceMode);
+
+  const openingCheckSquare = useMemo(() => {
+    try {
+      const c = new Chess(currentFen);
+      if (!c.inCheck()) return null;
+      const turnColor = c.turn();
+      const board = c.board();
+      for (let r = 0; r < 8; r += 1) {
+        for (let col = 0; col < 8; col += 1) {
+          const sq = board[r][col];
+          if (sq && sq.type === 'k' && sq.color === turnColor) return sq.square;
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }, [currentFen]);
 
   const nextMoveInfo = useMemo(() => {
     if (tryFen || ply >= ucis.length || !ucis[ply]) return null;
@@ -423,6 +451,7 @@ export function OpeningsPage() {
     if (from === to) return false;
     const illegalMsg = getIllegalMoveMessage({ fen: currentFen, from, to });
     if (illegalMsg) {
+      triggerIllegalShake(from);
       playSound('illegal');
       notifyIllegalMove(illegalMsg);
       return false;
@@ -592,7 +621,7 @@ export function OpeningsPage() {
                   label={formatScore(evalState)}
                 />
               )}
-              <div className="play-landing-board" style={{ flex: 1 }}>
+              <div ref={boardWrapRef} className="play-landing-board" style={{ flex: 1, position: 'relative' }}>
                 <Chessboard
                   {...boardStyleProps}
                   id="opening-viewer-board"
@@ -600,8 +629,16 @@ export function OpeningsPage() {
                   boardOrientation={practiceColor === 'b' ? 'black' : 'white'}
                   arePiecesDraggable={true}
                   onPieceDrop={handleBoardDrop}
+                  animationDuration={animationDuration}
                   customArrows={boardArrows}
                   customSquareStyles={boardSquareStyles}
+                />
+                <BoardEffectOverlays
+                  orientation={practiceColor === 'b' ? 'black' : 'white'}
+                  checkSquare={openingCheckSquare}
+                  captured={captured}
+                  promotion={promotion}
+                  illegalFlash={illegalFlash}
                 />
               </div>
             </div>

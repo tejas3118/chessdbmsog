@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { useBoardStyleProps } from '../../hooks/useBoardStyleProps.js';
+import { useBoardAnimations } from '../../hooks/useBoardAnimations.js';
 import { useChessSounds } from '../../hooks/useChessSounds.js';
 import { getIllegalMoveMessage, notifyIllegalMove } from '../../utils/illegalMove.js';
+import { BoardEffectOverlays } from './BoardEffectOverlays.jsx';
 import '../../styles/checkmate.css';
 
 function KingSvg({ color }) {
@@ -77,6 +79,13 @@ export function GameBoard({
   }, []);
 
   const boardStyleProps = useBoardStyleProps(preferences);
+  const {
+    animationDuration,
+    captured,
+    promotion,
+    illegalFlash,
+    triggerIllegalShake,
+  } = useBoardAnimations({ fen, containerRef: stageRef, preferences });
   const { playSound } = useChessSounds();
   const showLegal = preferences ? Boolean(preferences.show_legal_moves) : true;
   const highlightLast = preferences ? Boolean(preferences.highlight_last_move) : true;
@@ -162,6 +171,7 @@ export function GameBoard({
       getLegalTargets,
     });
     if (illegalMsg) {
+      triggerIllegalShake(from);
       playSound('illegal');
       notifyIllegalMove(illegalMsg);
       setSelectedSquare(null);
@@ -244,7 +254,15 @@ export function GameBoard({
           if (onCancelPremove) onCancelPremove();
           setSelectedSquare(null);
         }}
-        animationDuration={180}
+        animationDuration={animationDuration}
+      />
+      <BoardEffectOverlays
+        orientation={orientation}
+        checkSquare={checkSquare}
+        captured={captured}
+        promotion={promotion}
+        illegalFlash={illegalFlash}
+        preferences={preferences}
       />
       {reviewBadge && /^[a-h][1-8]$/.test(reviewBadge.square) && (
         <span

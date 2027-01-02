@@ -1,0 +1,132 @@
+.board-fx-square {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.board-check-pulse {
+  z-index: 3;
+  border-radius: 4px;
+  background: radial-gradient(
+    circle,
+    rgba(224, 90, 71, 0.92) 0%,
+    rgba(224, 90, 71, 0.5) 60%,
+    transparent 82%
+  );
+  opacity: 0.45;
+  transform: scale(0.96);
+  animation: boardCheckPulse 1.15s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.board-captured-ghost {
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+  animation: boardCapturedFade 250ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.board-captured-ghost img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.board-captured-glyph {
+  font-size: clamp(1.2rem, 4.5vw, 2.6rem);
+  line-height: 1;
+  user-select: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.board-promo-glow {
+  z-index: 4;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 240, 175, 0.85) 0%,
+    rgba(129, 182, 76, 0.55) 45%,
+    transparent 76%
+  );
+  opacity: 0;
+  transform: scale(0.55);
+  animation: boardPromoGlow 300ms ease-out forwards;
+  will-change: transform, opacity;
+}
+
+.board-illegal-flash {
+  z-index: 4;
+  border-radius: 4px;
+  border: 3px solid rgba(224, 90, 71, 0.95);
+  background: rgba(224, 90, 71, 0.22);
+  opacity: 0;
+  animation: boardIllegalFlash 260ms ease-out forwards;
+  will-change: opacity;
+}
+
+@keyframes boardCheckPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes boardCapturedFade {
+  0% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+}
+
+@keyframes boardPromoGlow {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  35% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.38);
+  }
+}
+
+@keyframes boardIllegalFlash {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-check-pulse {
+    animation: none;
+    opacity: 0.72;
+    transform: none;
+  }
+  .board-captured-ghost,
+  .board-promo-glow,
+  .board-illegal-flash {
+    animation: none;
+    display: none;
+  }
+}
