@@ -34,10 +34,12 @@ import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ReplayPage } from './pages/ReplayPage.jsx';
 import { GameReviewPage } from './pages/GameReviewPage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
+import { IllegalMoveToast } from './components/chess/IllegalMoveToast.jsx';
 
 export function App() {
   return (
     <AuthProvider>
+      <IllegalMoveToast />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

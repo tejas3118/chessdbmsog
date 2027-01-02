@@ -1,0 +1,156 @@
+.checkmate-king-overlay {
+  position: absolute;
+  width: 12.5%;
+  height: 12.5%;
+  z-index: 12;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(224, 90, 71, 0.92) 0%,
+    rgba(190, 52, 38, 0.88) 72%,
+    rgba(130, 28, 20, 0.94) 100%
+  );
+  box-shadow: 0 0 0 3px rgba(255, 198, 186, 0.85) inset,
+    0 0 22px rgba(224, 90, 71, 0.8);
+}
+
+.checkmate-pulse-ring {
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 140, 120, 0.9);
+  opacity: 0;
+  animation: checkmatePulse 1.4s ease-out infinite;
+}
+
+.checkmate-king-svg {
+  width: 82%;
+  height: 82%;
+  transform-origin: 50% 84%;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+  animation: checkmateKingTopple 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.checkmate-banner-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(0, 0, 0, 0.28) 0%,
+    rgba(0, 0, 0, 0.12) 60%,
+    transparent 100%
+  );
+  animation: checkmateFadeIn 0.35s ease-out forwards;
+}
+
+.checkmate-banner {
+  background: rgba(30, 29, 27, 0.94);
+  border: 2px solid var(--danger);
+  border-radius: 12px;
+  padding: 0.95rem 1.8rem;
+  text-align: center;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(224, 90, 71, 0.32);
+  animation: checkmateBannerPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.checkmate-banner-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.6vw, 2.25rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffb8ae;
+  line-height: 1.1;
+}
+
+.checkmate-banner-winner {
+  margin: 0.35rem 0 0;
+  font-size: clamp(0.95rem, 2vw, 1.15rem);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.checkmate-banner-sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+@keyframes checkmateKingTopple {
+  0% {
+    transform: rotate(0deg) translate(0, 0);
+  }
+  20% {
+    transform: rotate(-10deg) translate(-2%, 0);
+  }
+  38% {
+    transform: rotate(12deg) translate(2%, 0);
+  }
+  68% {
+    transform: rotate(88deg) translate(8%, 6%);
+  }
+  82% {
+    transform: rotate(74deg) translate(5%, 3%);
+  }
+  100% {
+    transform: rotate(82deg) translate(6%, 4%);
+  }
+}
+
+@keyframes checkmatePulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes checkmateBannerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes checkmateFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkmate-pulse-ring {
+    animation: none;
+    opacity: 0.45;
+  }
+  .checkmate-king-svg {
+    animation: none;
+    transform: rotate(0deg);
+  }
+  .checkmate-banner-wrap,
+  .checkmate-banner {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

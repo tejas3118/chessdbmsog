@@ -23,11 +23,15 @@ export function useEvalBar(fen, enabled) {
     if (!enabled || !fen || !engineRef.current) return undefined;
     let active = true;
     engineRef.current
-      .evaluatePosition(fen, { depth: 12 })
+      .evaluate({ fen, depth: 12, multiPv: 1 })
       .then((res) => {
-        if (active && res) {
-          setEvalState({ scoreCp: res.scoreCp ?? 0, mate: res.mate ?? null });
-        }
+        if (!active || !res || res.cancelled) return;
+        const line = res.lines?.[0];
+        if (!line) return;
+        setEvalState({
+          scoreCp: line.scoreCp ?? 0,
+          mate: line.mate ?? null,
+        });
       })
       .catch(() => {});
     return () => {

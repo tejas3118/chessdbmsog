@@ -5,6 +5,17 @@ export function createOpeningRoutes({ db }) {
 
   router.get('/families', (req, res) => {
     const q = String(req.query.q || '').trim();
+    const popularOrder = `CASE
+      WHEN family LIKE '%Italian Game%' THEN 1
+      WHEN family LIKE '%Ruy Lopez%' THEN 2
+      WHEN family LIKE '%Sicilian%' THEN 3
+      WHEN family LIKE '%French%' THEN 4
+      WHEN family LIKE '%Caro-Kann%' THEN 5
+      WHEN family LIKE '%Queen''s Gambit%' THEN 6
+      WHEN family LIKE '%London%' THEN 7
+      WHEN family LIKE '%King''s Indian%' THEN 8
+      ELSE 99
+    END`;
     const rows = q
       ? db
           .prepare(
@@ -12,7 +23,7 @@ export function createOpeningRoutes({ db }) {
              FROM openings
              WHERE family LIKE ? OR name LIKE ? OR eco LIKE ?
              GROUP BY family
-             ORDER BY min_eco ASC, family ASC
+             ORDER BY ${popularOrder} ASC, min_eco ASC, family ASC
              LIMIT 200`
           )
           .all(`%${q}%`, `%${q}%`, `%${q}%`)
@@ -21,7 +32,7 @@ export function createOpeningRoutes({ db }) {
             `SELECT family, COUNT(*) AS count, MIN(eco) AS min_eco
              FROM openings
              GROUP BY family
-             ORDER BY min_eco ASC, family ASC
+             ORDER BY ${popularOrder} ASC, min_eco ASC, family ASC
              LIMIT 200`
           )
           .all();

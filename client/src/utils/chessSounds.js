@@ -14,6 +14,7 @@ export const SOUND_EVENTS = [
   { key: 'self', label: 'Move Self' },
   { key: 'premove', label: 'Premove' },
   { key: 'promote', label: 'Promote' },
+  { key: 'illegal', label: 'Illegal Move' },
 ];
 
 // Each note contains its frequency, ending frequency, duration and start offset.
@@ -27,6 +28,7 @@ const NOTES = {
   self: [[385, 340, 0.075, 0]],
   premove: [[480, 420, 0.055, 0], [480, 420, 0.055, 0.07]],
   promote: [[390, 390, 0.08, 0], [520, 520, 0.09, 0.075], [780, 780, 0.16, 0.15]],
+  illegal: [[180, 135, 0.08, 0], [140, 105, 0.11, 0.075]],
 };
 
 const VOICES = {

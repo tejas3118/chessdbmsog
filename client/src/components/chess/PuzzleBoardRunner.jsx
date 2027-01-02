@@ -1,4 +1,6 @@
 import { useBoardStyleProps } from '../../hooks/useBoardStyleProps.js';
+import { useChessSounds } from '../../hooks/useChessSounds.js';
+import { getIllegalMoveMessage, notifyIllegalMove } from '../../utils/illegalMove.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
@@ -63,6 +65,7 @@ export function PuzzleBoardRunner({
 }) {
   const isRush = mode === 'rush';
   const boardStyleProps = useBoardStyleProps();
+  const { playSound } = useChessSounds();
   const [fen, setFen] = useState(puzzle.fen);
   const [moveIdx, setMoveIdx] = useState(0);
   const [status, setStatus] = useState('playing'); // playing | solved | failed
@@ -215,7 +218,7 @@ export function PuzzleBoardRunner({
   };
 
   const onPieceDrop = (sourceSquare, targetSquare) => {
-    if (!canInteract) return false;
+    if (!canInteract || sourceSquare === targetSquare) return false;
     try {
       const result = evaluatePuzzleMove({
         fen,
@@ -224,7 +227,14 @@ export function PuzzleBoardRunner({
         moves: puzzle.moves,
         moveIdx,
       });
-      if (!result.valid) return false;
+      if (!result.valid) {
+        const msg = getIllegalMoveMessage({ fen, from: sourceSquare, to: targetSquare });
+        if (msg) {
+          playSound('illegal');
+          notifyIllegalMove(msg);
+        }
+        return false;
+      }
 
       if (result.outcome === 'incorrect') {
         const nextMistakes = mistakes + 1;

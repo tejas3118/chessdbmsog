@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   analyzeGamePositions,
   fetchGameReview,
@@ -21,13 +21,22 @@ export function usePostGameReview({
 }) {
   const [analyzing, setAnalyzing] = useState(false);
   const [counts, setCounts] = useState(null);
+  const [countsBySide, setCountsBySide] = useState(null);
+  const [accuracies, setAccuracies] = useState(null);
   const [partialCounts, setPartialCounts] = useState(null);
   const [review, setReview] = useState(null);
   const [progress, setProgress] = useState(0);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState('');
+  const [retrySeq, setRetrySeq] = useState(0);
   const runIdRef = useRef(0);
   const analyzedKeyRef = useRef(null);
+
+  const retry = useCallback(() => {
+    analyzedKeyRef.current = null;
+    setError('');
+    setRetrySeq((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     const isStandard = !variant || variant === 'standard';
@@ -38,6 +47,8 @@ export function usePostGameReview({
       analyzedKeyRef.current = null;
       setAnalyzing(false);
       setCounts(null);
+      setCountsBySide(null);
+      setAccuracies(null);
       setPartialCounts(null);
       setReview(null);
       setProgress(0);
@@ -48,7 +59,7 @@ export function usePostGameReview({
 
     const startFen = initialFen || DEFAULT_START_FEN;
     const initialTurn = startFen.split(' ')[1] === 'b' ? 'b' : 'w';
-    const key = `${gameId ?? 'local'}:${moves.length}:${gameOver.result}:${gameOver.reason}`;
+    const key = `${gameId ?? 'local'}:${moves.length}:${gameOver.result}:${gameOver.reason}:${retrySeq}`;
     if (analyzedKeyRef.current === key) return undefined;
     analyzedKeyRef.current = key;
 
@@ -59,23 +70,36 @@ export function usePostGameReview({
 
     setAnalyzing(true);
     setCounts(null);
+    setCountsBySide(null);
+    setAccuracies(null);
     setPartialCounts(null);
     setError('');
     setProgress(0);
     setTotal(moves.length + 1);
 
+    const applyFinalResult = (res) => {
+      const whiteCounts = getPlayerCounts(res, moves, 'w', initialTurn);
+      const blackCounts = getPlayerCounts(res, moves, 'b', initialTurn);
+      const mine = playerColor === 'b' ? blackCounts : whiteCounts;
+      setReview(res);
+      setCountsBySide({ w: whiteCounts, b: blackCounts });
+      setAccuracies({
+        w: Number(res.white_accuracy ?? 0),
+        b: Number(res.black_accuracy ?? 0),
+      });
+      setPartialCounts(mine);
+      setCounts(mine);
+    };
+
     (async () => {
       try {
-        if (gameId) {
+        if (gameId && retrySeq === 0) {
           try {
             const existing = await fetchGameReview(gameId);
             if (isCancelled()) return;
             if (existing && existing.classifications?.length === moves.length) {
               completed = true;
-              const finalCounts = getPlayerCounts(existing, moves, playerColor, initialTurn);
-              setReview(existing);
-              setPartialCounts(finalCounts);
-              setCounts(finalCounts);
+              applyFinalResult(existing);
               setProgress(moves.length + 1);
               return;
             }
@@ -105,10 +129,7 @@ export function usePostGameReview({
         if (!result || isCancelled()) return;
 
         completed = true;
-        const finalCounts = getPlayerCounts(result, moves, playerColor, initialTurn);
-        setReview(result);
-        setPartialCounts(finalCounts);
-        setCounts(finalCounts);
+        applyFinalResult(result);
 
         if (gameId && canSave) {
           try {
@@ -139,7 +160,7 @@ export function usePostGameReview({
         analyzedKeyRef.current = null;
       }
     };
-  }, [gameId, initialFen, moves, gameOver, variant, playerColor, canSave, depth, movetime]);
+  }, [gameId, initialFen, moves, gameOver, variant, playerColor, canSave, depth, movetime, retrySeq]);
 
-  return { analyzing, counts, partialCounts, review, progress, total, error };
+  return { analyzing, counts, countsBySide, accuracies, partialCounts, review, progress, total, error, retry };
 }

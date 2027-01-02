@@ -55,6 +55,30 @@ export function LessonsPage() {
         </div>
       </div>
 
+      <Link
+        to="/learn/openings"
+        className="card"
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '1rem',
+          flexWrap: 'wrap',
+          borderColor: 'var(--accent)',
+          textDecoration: 'none',
+        }}
+      >
+        <div style={{ display: 'grid', gap: '0.25rem' }}>
+          <strong style={{ fontSize: '1.15rem', color: 'var(--text-primary)' }}>
+            Openings
+          </strong>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+            Explore popular openings (Italian Game, Ruy Lopez, Sicilian, French, Caro-Kann, Queen&apos;s Gambit, London System, King&apos;s Indian), practice lines interactively, and play from any position with Coach.
+          </p>
+        </div>
+        <span className="btn btn-primary">Explore Openings</span>
+      </Link>
+
       {loading ? (
         <div className="card">Loading lessons...</div>
       ) : filtered.length === 0 ? (

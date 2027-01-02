@@ -6,12 +6,14 @@ import { emitWithAck } from '../api/socket.js';
 import { GameBoard } from '../components/chess/GameBoard.jsx';
 import { GameClock } from '../components/chess/GameClock.jsx';
 import { GameOverModal } from '../components/chess/GameOverModal.jsx';
+import { CheckmateReviewPanel } from '../components/chess/CheckmateReviewPanel.jsx';
 import { MoveList } from '../components/chess/MoveList.jsx';
 import { PlayerCard } from '../components/chess/PlayerCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
 import { useGameSocket } from '../hooks/useGameSocket.js';
 import { useChessSounds } from '../hooks/useChessSounds.js';
+import { useCheckmateSequence } from '../hooks/useCheckmateSequence.js';
 import { usePostGameReview } from '../hooks/usePostGameReview.js';
 import { validatePremove } from '../utils/gameplayPrefs.js';
 import { chess960View } from '../chess/chess960View.js';
@@ -20,7 +22,7 @@ export function LiveGamePage() {
   const { id } = useParams();
   const gameId = Number(id);
   const navigate = useNavigate();
-  const { user, preferences } = useAuth();
+  const { user, ratings, preferences } = useAuth();
   const { playSound, playMoveSound } = useChessSounds();
   const endingMoveRef = useRef(false);
   const startedSoundRef = useRef(null);
@@ -369,6 +371,24 @@ export function LiveGamePage() {
     depth: 10,
   });
 
+  const checkmate = useCheckmateSequence({
+    gameOver,
+    fen: derived.fen,
+    variant: gameMeta?.variant || 'standard',
+  });
+
+  const checkmateWinnerName =
+    gameOver?.result === '1-0'
+      ? gameMeta?.white_username || 'White'
+      : gameMeta?.black_username || 'Black';
+
+  const currentCategoryRating = useMemo(() => {
+    const cls = gameMeta?.time_class;
+    if (!cls || !Array.isArray(ratings)) return null;
+    const found = ratings.find((r) => r.category === cls);
+    return found ? found.rating : null;
+  }, [gameMeta?.time_class, ratings]);
+
   if (status === 'loading') return <div className="card">Loading game...</div>;
 
   if (status === 'error') {
@@ -477,9 +497,16 @@ export function LiveGamePage() {
           <GameBoard
             fen={derived.fen}
             turn={derived.turn}
+            variant={gameMeta?.variant || 'standard'}
             orientation={orientation}
             lastMove={derived.lastMove}
             checkSquare={derived.checkSquare}
+            checkmateOverlay={{
+              active: checkmate.isAnimating,
+              square: checkmate.matedKingSquare,
+              color: checkmate.matedColor,
+              winnerName: checkmateWinnerName,
+            }}
             readOnly={!canPlay}
             canPremove={gameMeta.variant !== 'chess960' && Boolean(preferences?.allow_premoves) && status === 'active' && Boolean(myColor) && derived.turn !== myColor && viewPly === moves.length}
             premove={premove}
@@ -545,7 +572,40 @@ export function LiveGamePage() {
         </div>
       </div>
 
-      {!modalDismissed && (
+      {checkmate.showReview && (
+        <CheckmateReviewPanel
+          result={gameOver?.result}
+          userColor={myColor || null}
+          winnerName={checkmateWinnerName}
+          rating={currentCategoryRating}
+          ratingDelta={ratingDelta}
+          newGameLabel={gameMeta?.time_control_label ? `New ${gameMeta.time_control_label}` : 'New Game'}
+          accuracies={postGameReview.accuracies}
+          countsBySide={postGameReview.countsBySide}
+          analyzing={postGameReview.analyzing}
+          progress={postGameReview.progress}
+          total={postGameReview.total}
+          analysisError={postGameReview.error}
+          onRetry={postGameReview.retry}
+          onReview={() =>
+            navigate(`/game/${gameId}/review`, {
+              state: { review: postGameReview.review || null },
+            })
+          }
+          onNewGame={() => navigate('/play')}
+          onRematch={myColor ? handleRematch : null}
+          rematchLabel={
+            rematchOfferFromOpp
+              ? 'Accept Rematch'
+              : rematchSent
+              ? 'Rematch Sent'
+              : 'Rematch'
+          }
+          onClose={checkmate.dismissReview}
+        />
+      )}
+
+      {!checkmate.isCheckmate && !modalDismissed && (
         <GameOverModal
           variant={gameMeta?.variant || 'standard'}
           gameOver={gameOver}

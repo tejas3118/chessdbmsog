@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { GameBoard } from '../components/chess/GameBoard.jsx';
 import { GameClock } from '../components/chess/GameClock.jsx';
 import { GameOverModal } from '../components/chess/GameOverModal.jsx';
+import { CheckmateReviewPanel } from '../components/chess/CheckmateReviewPanel.jsx';
 import { MoveList } from '../components/chess/MoveList.jsx';
 import { PlayerCard } from '../components/chess/PlayerCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useChessGame } from '../hooks/useChessGame.js';
 import { useChessSounds } from '../hooks/useChessSounds.js';
+import { useCheckmateSequence } from '../hooks/useCheckmateSequence.js';
 import { usePostGameReview } from '../hooks/usePostGameReview.js';
 
 const DEFAULT_START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -21,6 +24,7 @@ const LOCAL_TIME_CONTROLS = [
 ];
 
 export function LocalPlayPage() {
+  const navigate = useNavigate();
   const { preferences } = useAuth();
   const game = useChessGame();
   const { playSound, playMoveSound } = useChessSounds();
@@ -47,6 +51,13 @@ export function LocalPlayPage() {
     canSave: false,
     depth: 10,
   });
+
+  const checkmate = useCheckmateSequence({
+    gameOver: effectiveGameOver,
+    fen: game.liveFen || game.fen,
+    variant: 'standard',
+  });
+  const checkmateWinnerName = effectiveGameOver?.result === '1-0' ? 'White' : 'Black';
   const hasTimer = selectedTc.baseMs > 0;
   const clockRunning = hasTimer && game.history.length > 0 && !effectiveGameOver;
 
@@ -197,6 +208,12 @@ export function LocalPlayPage() {
             orientation={game.orientation}
             lastMove={game.lastMove}
             checkSquare={game.checkSquare}
+            checkmateOverlay={{
+              active: checkmate.isAnimating,
+              square: checkmate.matedKingSquare,
+              color: checkmate.matedColor,
+              winnerName: checkmateWinnerName,
+            }}
             readOnly={Boolean(effectiveGameOver) || !game.isLiveView}
             preferences={preferences}
             getLegalTargets={game.getLegalTargets}
@@ -272,7 +289,40 @@ export function LocalPlayPage() {
         </div>
       </div>
 
-      {!modalDismissed && (
+      {checkmate.showReview && (
+        <CheckmateReviewPanel
+          result={effectiveGameOver?.result}
+          userColor={null}
+          winnerName={checkmateWinnerName}
+          accuracies={postGameReview.accuracies}
+          countsBySide={postGameReview.countsBySide}
+          analyzing={postGameReview.analyzing}
+          progress={postGameReview.progress}
+          total={postGameReview.total}
+          analysisError={postGameReview.error}
+          onRetry={postGameReview.retry}
+          onNewGame={handleNewGame}
+          onRematch={handleNewGame}
+          rematchLabel="Rematch"
+          onReview={() =>
+            navigate('/game/local/review', {
+              state: {
+                review: postGameReview.review || null,
+                game: {
+                  id: 'Local',
+                  initial_fen: startFen,
+                  moves: game.history.map((m) => ({ ...m, fen_after: m.fen_after || m.fen })),
+                  white_user_id: null,
+                  black_user_id: null,
+                },
+              },
+            })
+          }
+          onClose={checkmate.dismissReview}
+        />
+      )}
+
+      {!checkmate.isCheckmate && !modalDismissed && (
         <GameOverModal
           gameOver={effectiveGameOver}
           counts={postGameReview.counts}

@@ -8,12 +8,14 @@ import { apiFetch } from '../api/client.js';
 import { GameBoard } from '../components/chess/GameBoard.jsx';
 import { GameClock } from '../components/chess/GameClock.jsx';
 import { GameOverModal } from '../components/chess/GameOverModal.jsx';
+import { CheckmateReviewPanel } from '../components/chess/CheckmateReviewPanel.jsx';
 import { MoveList } from '../components/chess/MoveList.jsx';
 import { PlayerCard } from '../components/chess/PlayerCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { createStockfishEngine } from '../engine/stockfish.js';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
 import { useChessSounds } from '../hooks/useChessSounds.js';
+import { useCheckmateSequence } from '../hooks/useCheckmateSequence.js';
 import { usePostGameReview } from '../hooks/usePostGameReview.js';
 import { validatePremove } from '../utils/gameplayPrefs.js';
 
@@ -189,6 +191,21 @@ export function PlayComputerPage() {
       ...material,
     };
   }, [activeGame, moves, viewPly]);
+
+  const checkmate = useCheckmateSequence({
+    gameOver,
+    fen: derived.fen,
+    variant: 'standard',
+  });
+
+  const checkmateWinnerName =
+    gameOver?.result === '1-0'
+      ? activeGame?.human_color === 'w'
+        ? user?.display_name || user?.username || 'You'
+        : activeBot?.name || 'Bot'
+      : activeGame?.human_color === 'b'
+        ? user?.display_name || user?.username || 'You'
+        : activeBot?.name || 'Bot';
 
   // Client-side clock ticking with timeout enforcement
   useEffect(() => {
@@ -730,6 +747,12 @@ export function PlayComputerPage() {
             orientation={orientation}
             lastMove={derived.lastMove}
             checkSquare={derived.checkSquare}
+            checkmateOverlay={{
+              active: checkmate.isAnimating,
+              square: checkmate.matedKingSquare,
+              color: checkmate.matedColor,
+              winnerName: checkmateWinnerName,
+            }}
             hintSquare={hintSquare}
             readOnly={!canPlay}
             canPremove={Boolean(preferences?.allow_premoves) && !gameOver && !botThinking && derived.turn !== activeGame.human_color && viewPly === moves.length}
@@ -801,7 +824,31 @@ export function PlayComputerPage() {
         </div>
       </div>
 
-      {!modalDismissed && (
+      {checkmate.showReview && (
+        <CheckmateReviewPanel
+          result={gameOver?.result}
+          userColor={activeGame?.human_color || null}
+          winnerName={checkmateWinnerName}
+          accuracies={postGameReview.accuracies}
+          countsBySide={postGameReview.countsBySide}
+          analyzing={postGameReview.analyzing}
+          progress={postGameReview.progress}
+          total={postGameReview.total}
+          analysisError={postGameReview.error}
+          onRetry={postGameReview.retry}
+          onNewGame={exitToLobby}
+          onRematch={handleStart}
+          rematchLabel="Rematch"
+          onReview={() =>
+            navigate(`/game/${activeGame.id}/review`, {
+              state: { review: postGameReview.review || null },
+            })
+          }
+          onClose={checkmate.dismissReview}
+        />
+      )}
+
+      {!checkmate.isCheckmate && !modalDismissed && (
         <GameOverModal
           gameOver={gameOver}
           counts={postGameReview.counts}
