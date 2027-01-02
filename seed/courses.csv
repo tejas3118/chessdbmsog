@@ -1,14 +1,26 @@
 key,title,description,level,category,language,links
-chess-basics-hi,Chess Basics,Learn the rules and basic ideas of chess in Hindi.,Beginner,Basics,Hindi,https://www.youtube.com/playlist?list=PLImMqjKLPzEzb0cxWy6FOh07PkzODC1rP
-beginner-step-hi,Beginner Step by Step,Build a foundation through guided beginner lessons in Hindi.,Beginner,Basics,Hindi,https://www.youtube.com/playlist?list=PLfZUqkwSdtSjr2cPYySvUf2eFGiwSVqG9
 chess-fundamentals-en,Chess Fundamentals,Study essential chess principles through a sequence of videos.,Beginner,Basics,English,https://www.youtube.com/watch?v=Ao9iOeK_jvU|https://www.youtube.com/watch?v=TWJ6751RRis|https://www.youtube.com/watch?v=I5o2d9slUCM|https://www.youtube.com/watch?v=h-JGqEiNs-I|https://www.youtube.com/watch?v=8kdjSqNcViw
 rating-ladder-en,Climbing the Rating Ladder,Explore practical ideas for improving across rating levels.,Intermediate,Strategy,English,https://www.youtube.com/playlist?list=PLl9uuRYQ-6MCBnhtCk_bTZsD8GxeWP6BV
 ten-minute-openings-en,10-Minute Openings,Explore opening ideas in short lessons.,Beginner,Openings,English,https://www.youtube.com/playlist?list=PLBRObSmbZluTpMdP-rUL3bQ5GA8v4dMbT
-openings-hi,Openings,Study opening principles and variations in Hindi.,Beginner,Openings,Hindi,https://www.youtube.com/playlist?list=PLDsvDRQlM0IpRl7nONsaeq2gU4eGtJSBP
 endgame-fundamentals-en,Endgame Fundamentals,Learn fundamental techniques for common endgames.,Intermediate,Endgame,English,https://www.youtube.com/playlist?list=PLl9uuRYQ-6MDzm-bs8kbyHdYEmRGUauot
 endgame-concepts-en,Endgame Concepts,Explore key ideas and techniques in chess endgames.,Intermediate,Endgame,English,https://www.youtube.com/playlist?list=PLssNbVBYrGcAcadywNlkAGpO1-kLfy0y2
 beginner-master-en,Beginner to Chess Master,Follow a structured path from basic skills to advanced chess ideas.,Beginner,Strategy,English,https://www.youtube.com/playlist?list=PLQsLDm9Rq9bHKEBnElquF8GuWkI1EJ8Zp
-beginner-master-hi,Beginner to Chess Master,Follow a structured chess improvement series in Hindi.,Beginner,Strategy,Hindi,https://www.youtube.com/playlist?list=PLImMqjKLPzEzgyAJoIeI29bv8w7nvojqF
 gothamchess-lessons-en,GothamChess Lessons,Study chess strategy and practical lessons with GothamChess.,Intermediate,Strategy,English,https://www.youtube.com/playlist?list=PLGkR-nJuGgO224SwtEjTXT11Dz4jdP8CO
 analyse-games-en,Analyse Your Games,Learn how to review your games and identify improvement areas.,Intermediate,Analysis,English,https://www.youtube.com/watch?v=ylpAHvPlafc|https://www.youtube.com/watch?v=QzNzqBJVKEY
-
+yt-opening-repertoires-en,Opening Repertoires,Study how to build a consistent opening repertoire.,Intermediate,Openings,English,https://www.youtube.com/playlist?list=PLGHgX-JHbNxIdKOaMa2EwzNnbXzyv5X57
+yt-middlegame-strategy-en,Middlegame Strategy,Study planning and strategic decisions in the middlegame.,Intermediate,Strategy,English,https://www.youtube.com/playlist?list=PL5zsu5QM4AYlxDGaqQKaCgkDcSF5jpL-d
+yt-caro-kann-series-en,Caro-Kann Series,Explore plans and variations in the Caro-Kann Defense.,Intermediate,Openings,English,https://www.youtube.com/playlist?list=PLssNbVBYrGcBZfLbeAU7d8llHf2jxBEl7
+yt-vienna-game-en,Vienna Game,Study the ideas and variations of the Vienna Game.,Intermediate,Openings,English,https://www.youtube.com/playlist?list=PLssNbVBYrGcBHQPIPXaJ_dpQ_KXz7_zdD
+yt-caro-kann-plans-en,Caro-Kann Plans,Explore another approach to Caro-Kann plans.,Intermediate,Openings,English,https://www.youtube.com/playlist?list=PL-gFa2AFBbmS8kQqrbsiAjr_d6WfpfBZ8
+yt-sicilian-en,Sicilian Defense,Study the Sicilian Defense and its common ideas.,Intermediate,Openings,English,https://www.youtube.com/playlist?list=PLgtWsdyLNS03wa_nhGFA4VriychiPUD3A
+yt-opening-ideas-en,Opening Ideas,Explore opening principles and common plans.,Intermediate,Openings,English,https://www.youtube.com/playlist?list=PLssNbVBYrGcCa4bJH7JqmUZs3qNdSWUkG
+yt-pawn-structures-en,Pawn Structures,Learn to recognize pawn structures and their strategic ideas.,Intermediate,Strategy,English,https://www.youtube.com/watch?v=Ed7YLNLm8iY|https://www.youtube.com/watch?v=Tgi7Fcv1gxk
+yt-pawn-breaks-en,Pawn Breaks,Study when pawn breaks can change the position.,Intermediate,Strategy,English,https://www.youtube.com/watch?v=ibe2x66VEdQ|https://www.youtube.com/watch?v=G15C1Qudpx4
+yt-minority-attack-en,Minority Attack,Explore the minority attack and its typical plans.,Intermediate,Strategy,English,https://www.youtube.com/watch?v=IAQife0dSqc|https://www.youtube.com/watch?v=kx-bKo7XB-w
+yt-pawn-play-en,Pawn Play,Study practical decisions involving pawn moves and structure.,Intermediate,Strategy,English,https://www.youtube.com/watch?v=uA-ybJodO70|https://www.youtube.com/watch?v=RmOTovPOvJ0
+yt-beginner-openings-tactics-en,Beginner Openings and Tactics,Practice basic opening ideas and tactical awareness.,Beginner,Tactics,English,https://www.youtube.com/watch?v=xh4sO1ICS_Q
+yt-caro-kann-variations-en,Caro-Kann Variations,Explore several variations of the Caro-Kann Defense.,Intermediate,Openings,English,https://www.youtube.com/watch?v=m9uHKJ1WgbM|https://www.youtube.com/watch?v=SMIhNIXoMNk|https://www.youtube.com/watch?v=hWLTjQ8LMeE
+yt-quick-opening-guides-en,Quick Opening Guides,Review opening ideas in short video lessons.,Beginner,Openings,English,https://www.youtube.com/watch?v=rmbU97iftC8|https://www.youtube.com/watch?v=JVxENCPcCjU
+yt-basic-checkmates-en,Basic Checkmates,Learn fundamental checkmating patterns.,Beginner,Endgame,English,https://www.youtube.com/watch?v=lcP-EY_3Wxc
+yt-endgame-lessons-en,Endgame Lessons,Study practical endgame techniques.,Intermediate,Endgame,English,https://www.youtube.com/watch?v=dfvwCMUtfQc
+yt-caro-kann-advance-en,Caro-Kann Advance,Study plans in the Advance Variation of the Caro-Kann.,Intermediate,Openings,English,https://www.youtube.com/watch?v=kRmwIRYnm8A
