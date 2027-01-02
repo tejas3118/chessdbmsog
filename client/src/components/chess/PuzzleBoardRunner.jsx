@@ -4,15 +4,64 @@ import { Chess } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import { apiFetch } from '../../api/client.js';
 
+export function evaluatePuzzleMove({ fen, sourceSquare, targetSquare, moves = [], moveIdx = 0 }) {
+  const c = new Chess(fen);
+  const move = c.move({ from: sourceSquare, to: targetSquare, promotion: 'q' });
+  if (!move) return { valid: false };
+
+  const uci = `${move.from}${move.to}${move.promotion || ''}`;
+  const expected = moves[moveIdx] || '';
+  const isExpected =
+    Boolean(expected) &&
+    (uci === expected || (uci.slice(0, 4) === expected.slice(0, 4) && Boolean(move.promotion)));
+  const isMate = c.isCheckmate();
+
+  if (!isExpected && !isMate) {
+    return {
+      valid: true,
+      outcome: 'incorrect',
+      message: 'Incorrect, try again',
+      fen: c.fen(),
+      move,
+    };
+  }
+
+  const nextIdx = moveIdx + 1;
+  if (isMate || nextIdx >= moves.length) {
+    return {
+      valid: true,
+      outcome: 'solved',
+      message: 'Correct! Puzzle solved',
+      fen: c.fen(),
+      move,
+      nextIdx,
+    };
+  }
+
+  return {
+    valid: true,
+    outcome: 'continue',
+    message: 'Correct, keep going',
+    fen: c.fen(),
+    move,
+    nextIdx,
+  };
+}
+
 export function PuzzleBoardRunner({
   puzzle,
+  mode = 'standard', // 'standard' | 'rush'
   allowHelp = true,
   hideControls = false,
+  showSolvedNext = true,
   hintTrigger = 0,
   solutionTrigger = 0,
   onSolved,
   onFailed,
+  onNext = null,
+  nextLabel = 'Next Puzzle',
 }) {
+  const isRush = mode === 'rush';
   const boardStyleProps = useBoardStyleProps();
   const [fen, setFen] = useState(puzzle.fen);
   const [moveIdx, setMoveIdx] = useState(0);
@@ -22,8 +71,12 @@ export function PuzzleBoardRunner({
   const [hintStep, setHintStep] = useState(0); // 0 | 1 | 2
   const [showingSolution, setShowingSolution] = useState(false);
   const [feedbackSq, setFeedbackSq] = useState(null); // { square, ok }
+  const [feedbackMsg, setFeedbackMsg] = useState(''); // '' | 'Incorrect, try again' | 'Correct, keep going' | 'Correct! Puzzle solved'
+  const [feedbackType, setFeedbackType] = useState(''); // '' | 'error' | 'success'
+  const [retryRequired, setRetryRequired] = useState(false);
   const [inputLocked, setInputLocked] = useState(false);
   const [selectedSq, setSelectedSq] = useState(null);
+  const preMistakeFenRef = useRef(null);
   const timersRef = useRef([]);
 
   const clearTimers = () => {
@@ -33,6 +86,7 @@ export function PuzzleBoardRunner({
 
   useEffect(() => {
     clearTimers();
+    preMistakeFenRef.current = null;
     setFen(puzzle.fen);
     setMoveIdx(0);
     setStatus('playing');
@@ -41,12 +95,15 @@ export function PuzzleBoardRunner({
     setHintStep(0);
     setShowingSolution(false);
     setFeedbackSq(null);
+    setFeedbackMsg('');
+    setFeedbackType('');
+    setRetryRequired(false);
     setInputLocked(false);
     setSelectedSq(null);
 
     apiFetch('/api/puzzles/seen', {
       method: 'POST',
-      body: JSON.stringify({ puzzleId: puzzle.id, mode: 'puzzle' }),
+      body: JSON.stringify({ puzzleId: puzzle.id, mode: isRush ? 'rush' : 'puzzle' }),
     }).catch(() => {});
 
     // Auto-play Moves[0] after 600ms
@@ -64,7 +121,7 @@ export function PuzzleBoardRunner({
     timersRef.current.push(t);
 
     return clearTimers;
-  }, [puzzle]);
+  }, [puzzle, isRush]);
 
   const orientation = useMemo(() => {
     try {
@@ -76,9 +133,11 @@ export function PuzzleBoardRunner({
     }
   }, [puzzle]);
 
+  const canInteract = status === 'playing' && !showingSolution && moveIdx > 0 && !inputLocked && !retryRequired;
+
   const customSquareStyles = useMemo(() => {
     const styles = {};
-    if (selectedSq && status === 'playing' && !showingSolution && moveIdx > 0) {
+    if (selectedSq && canInteract) {
       try {
         const c = new Chess(fen);
         const legal = c.moves({ square: selectedSq, verbose: true });
@@ -112,10 +171,23 @@ export function PuzzleBoardRunner({
       };
     }
     return styles;
-  }, [selectedSq, fen, status, showingSolution, moveIdx, allowHelp, hintStep, puzzle.moves, feedbackSq]);
+  }, [selectedSq, canInteract, fen, allowHelp, hintStep, moveIdx, puzzle.moves, feedbackSq]);
+
+  const handleRetry = () => {
+    if (preMistakeFenRef.current) {
+      setFen(preMistakeFenRef.current);
+      preMistakeFenRef.current = null;
+    }
+    setFeedbackSq(null);
+    setFeedbackMsg('');
+    setFeedbackType('');
+    setRetryRequired(false);
+    setInputLocked(false);
+    setSelectedSq(null);
+  };
 
   const onSquareClick = (square) => {
-    if (status !== 'playing' || showingSolution || moveIdx === 0 || inputLocked) return;
+    if (!canInteract) return;
     if (selectedSq && selectedSq !== square) {
       try {
         const c = new Chess(fen);
@@ -143,51 +215,71 @@ export function PuzzleBoardRunner({
   };
 
   const onPieceDrop = (sourceSquare, targetSquare) => {
-    if (status !== 'playing' || showingSolution || moveIdx === 0 || inputLocked) return false;
+    if (!canInteract) return false;
     try {
-      const c = new Chess(fen);
-      const move = c.move({ from: sourceSquare, to: targetSquare, promotion: 'q' });
-      if (!move) return false;
+      const result = evaluatePuzzleMove({
+        fen,
+        sourceSquare,
+        targetSquare,
+        moves: puzzle.moves,
+        moveIdx,
+      });
+      if (!result.valid) return false;
 
-      const uci = `${move.from}${move.to}${move.promotion || ''}`;
-      const expected = puzzle.moves[moveIdx];
-      const isExpected = uci === expected || (uci.slice(0, 4) === expected.slice(0, 4) && move.promotion);
-      const isMate = c.isCheckmate();
-
-      if (!isExpected && !isMate) {
-        setInputLocked(true);
-        setFeedbackSq({ square: sourceSquare, ok: false });
+      if (result.outcome === 'incorrect') {
         const nextMistakes = mistakes + 1;
         setMistakes(nextMistakes);
-        const t = setTimeout(() => {
-          setFeedbackSq(null);
-          setInputLocked(false);
-          onFailed?.({ mistakes: nextMistakes, usedHelp });
-        }, 800);
-        timersRef.current.push(t);
-        return false;
-      }
+        setSelectedSq(null);
+        preMistakeFenRef.current = fen;
+        setFen(result.fen);
+        setFeedbackSq({ square: targetSquare, ok: false });
+        setFeedbackMsg(result.message);
+        setFeedbackType('error');
 
-      setFeedbackSq({ square: targetSquare, ok: true });
-      setFen(c.fen());
-      setHintStep(0);
-
-      const nextIdx = moveIdx + 1;
-      if (isMate || nextIdx >= puzzle.moves.length) {
-        setStatus('solved');
-        apiFetch('/api/puzzles/seen', {
-          method: 'POST',
-          body: JSON.stringify({ puzzleId: puzzle.id, mode: 'puzzle', result: 'solved' }),
-        }).catch(() => {});
-        onSolved?.({ mistakes, usedHelp });
+        if (isRush) {
+          setInputLocked(true);
+          const t = setTimeout(() => {
+            setFeedbackSq(null);
+            setInputLocked(false);
+            onFailed?.({ mistakes: nextMistakes, usedHelp, firstTry: false });
+          }, 800);
+          timersRef.current.push(t);
+        } else {
+          setRetryRequired(true);
+          onFailed?.({ mistakes: nextMistakes, usedHelp, firstTry: false });
+        }
         return true;
       }
 
+      setFeedbackSq({ square: targetSquare, ok: true });
+      setFeedbackMsg(result.message);
+      setFeedbackType('success');
+      setFen(result.fen);
+      setHintStep(0);
+      setRetryRequired(false);
+
+      if (result.outcome === 'solved') {
+        const firstTry = mistakes === 0 && !usedHelp;
+        setStatus('solved');
+        apiFetch('/api/puzzles/seen', {
+          method: 'POST',
+          body: JSON.stringify({
+            puzzleId: puzzle.id,
+            mode: isRush ? 'rush' : 'puzzle',
+            result: firstTry ? 'solved' : 'solved_after_mistake',
+          }),
+        }).catch(() => {});
+        onSolved?.({ mistakes, usedHelp, firstTry });
+        return true;
+      }
+
+      const nextIdx = result.nextIdx;
       setMoveIdx(nextIdx);
+      setInputLocked(true);
       const replyUci = puzzle.moves[nextIdx];
       const t = setTimeout(() => {
         try {
-          const c2 = new Chess(c.fen());
+          const c2 = new Chess(result.fen);
           c2.move({
             from: replyUci.slice(0, 2),
             to: replyUci.slice(2, 4),
@@ -195,12 +287,16 @@ export function PuzzleBoardRunner({
           });
           setFen(c2.fen());
           setMoveIdx(nextIdx + 1);
+          setInputLocked(false);
           if (nextIdx + 1 >= puzzle.moves.length) {
+            const firstTry = mistakes === 0 && !usedHelp;
             setStatus('solved');
-            onSolved?.({ mistakes, usedHelp });
+            setFeedbackMsg('Correct! Puzzle solved');
+            setFeedbackType('success');
+            onSolved?.({ mistakes, usedHelp, firstTry });
           }
         } catch {
-          // ignore
+          setInputLocked(false);
         }
       }, 600);
       timersRef.current.push(t);
@@ -213,12 +309,19 @@ export function PuzzleBoardRunner({
   const handleShowSolution = () => {
     if (!allowHelp || status !== 'playing' || showingSolution) return;
     clearTimers();
+    const startFen = preMistakeFenRef.current || fen;
+    preMistakeFenRef.current = null;
+    setFen(startFen);
     setUsedHelp(true);
     setShowingSolution(true);
+    setRetryRequired(false);
+    setInputLocked(false);
     setStatus('failed');
-    onFailed?.({ mistakes: mistakes + 1, usedHelp: true, forced: true });
+    setFeedbackMsg('');
+    setFeedbackType('');
+    onFailed?.({ mistakes: mistakes + 1, usedHelp: true, forced: true, firstTry: false });
 
-    let curFen = fen;
+    let curFen = startFen;
     let idx = moveIdx;
     const step = () => {
       if (idx >= puzzle.moves.length) return;
@@ -254,20 +357,56 @@ export function PuzzleBoardRunner({
   }, [solutionTrigger]);
 
   return (
-    <div className="puzzle-board-frame">
-      <Chessboard
-        {...boardStyleProps}
-        id={`puzzle-${puzzle.id}`}
-        position={fen}
-        boardOrientation={orientation}
-        onPieceDrop={onPieceDrop}
-        onSquareClick={onSquareClick}
-        arePiecesDraggable={status === 'playing' && !showingSolution && moveIdx > 0}
-        animationDuration={400}
-        customSquareStyles={customSquareStyles}
-      />
+    <div className="puzzle-board-stack">
+      <div className="puzzle-board-frame">
+        <Chessboard
+          {...boardStyleProps}
+          id={`puzzle-${puzzle.id}`}
+          position={fen}
+          boardOrientation={orientation}
+          onPieceDrop={onPieceDrop}
+          onSquareClick={onSquareClick}
+          arePiecesDraggable={canInteract}
+          animationDuration={400}
+          customSquareStyles={customSquareStyles}
+        />
+      </div>
+
+      {feedbackMsg && (
+        <div
+          role={feedbackType === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+          className={`alert ${feedbackType === 'error' ? 'alert-error' : 'alert-success'}`}
+          style={{
+            margin: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontWeight: 700 }}>
+            {feedbackMsg}
+            {status === 'solved' && !isRush && showSolvedNext && onNext ? ' Next puzzle?' : ''}
+          </span>
+
+          {!isRush && retryRequired && (
+            <button type="button" className="btn btn-secondary" onClick={handleRetry}>
+              Retry
+            </button>
+          )}
+
+          {!isRush && status === 'solved' && showSolvedNext && onNext && (
+            <button type="button" className="btn btn-primary" onClick={onNext}>
+              {nextLabel}
+            </button>
+          )}
+        </div>
+      )}
+
       {allowHelp && !hideControls && (
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-secondary"

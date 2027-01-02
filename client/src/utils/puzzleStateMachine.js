@@ -65,7 +65,7 @@ export function puzzleReducer(state, action) {
         status: 'correct',
         fen: action.fen,
         lastMove: action.lastMove,
-        feedback: 'Correct!',
+        feedback: 'Correct, keep going',
         error: '',
       };
 
@@ -75,7 +75,7 @@ export function puzzleReducer(state, action) {
         status: 'playing',
         fen: action.fen,
         lastMove: action.lastMove,
-        feedback: 'Your turn',
+        feedback: 'Correct, keep going',
       };
 
     case 'MOVE_SOLVED':
@@ -85,8 +85,8 @@ export function puzzleReducer(state, action) {
         fen: action.fen,
         lastMove: action.lastMove,
         feedback: action.usedHint
-          ? 'Puzzle solved! (Hint used — half rating credit)'
-          : 'Puzzle solved!',
+          ? 'Correct! Puzzle solved (Hint used — half rating credit)'
+          : 'Correct! Puzzle solved',
         ratingBefore: action.ratingBefore ?? null,
         ratingAfter: action.ratingAfter ?? null,
         ratingDelta: action.ratingDelta ?? null,
@@ -100,7 +100,7 @@ export function puzzleReducer(state, action) {
       return {
         ...state,
         status: 'failed',
-        feedback: 'Incorrect move! Review the solution or try again.',
+        feedback: 'Incorrect, try again',
         ratingBefore: action.ratingBefore ?? null,
         ratingAfter: action.ratingAfter ?? null,
         ratingDelta: action.ratingDelta ?? null,

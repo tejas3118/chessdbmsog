@@ -161,4 +161,53 @@ describe('Phase 13b: Play vs Computer Bots API', () => {
       db.prepare('SELECT COUNT(*) AS cnt FROM rating_history WHERE game_id = ?').get(gameId).cnt
     ).toBe(0);
   });
+
+  it('closes any previous active bot session and creates a new game ID every time', async () => {
+    const alice = createUserWithCookie('alice');
+    const botId = db.prepare('SELECT id FROM bots LIMIT 1').get().id;
+
+    // Session 1 with no moves -> should be aborted when session 2 starts
+    const s1 = await request(app)
+      .post('/api/games/bot')
+      .set('Cookie', [alice.cookie])
+      .send({ bot_id: botId, color: 'white' });
+    expect(s1.status).toBe(201);
+    const id1 = s1.body.game.id;
+
+    // Session 2 with 1 move -> should be marked finished (abandonment) when session 3 starts
+    const s2 = await request(app)
+      .post('/api/games/bot')
+      .set('Cookie', [alice.cookie])
+      .send({ bot_id: botId, color: 'white' });
+    expect(s2.status).toBe(201);
+    const id2 = s2.body.game.id;
+    expect(id2).not.toBe(id1);
+
+    const g1 = db.prepare('SELECT status, termination FROM games WHERE id = ?').get(id1);
+    expect(g1).toEqual({ status: 'aborted', termination: 'aborted' });
+
+    await request(app)
+      .post(`/api/games/${id2}/bot-move`)
+      .set('Cookie', [alice.cookie])
+      .send({ from: 'e2', to: 'e4' });
+
+    const s3 = await request(app)
+      .post('/api/games/bot')
+      .set('Cookie', [alice.cookie])
+      .send({ bot_id: botId, color: 'white' });
+    expect(s3.status).toBe(201);
+    const id3 = s3.body.game.id;
+    expect(id3).not.toBe(id2);
+
+    const g2 = db.prepare('SELECT status, termination, result FROM games WHERE id = ?').get(id2);
+    expect(g2).toEqual({ status: 'finished', termination: 'abandonment', result: '0-1' });
+
+    const activeCount = db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM games
+         WHERE bot_id IS NOT NULL AND status = 'active' AND (white_user_id = ? OR black_user_id = ?)`
+      )
+      .get(alice.id, alice.id).cnt;
+    expect(activeCount).toBe(1);
+  });
 });

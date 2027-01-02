@@ -170,6 +170,8 @@ export function PuzzleRushPage() {
           <PuzzleBoardRunner
             key={puzzle.id}
             puzzle={puzzle}
+            mode="rush"
+            showSolvedNext={false}
             allowHelp={false}
             onSolved={() => {
               const nextScore = score + 1;

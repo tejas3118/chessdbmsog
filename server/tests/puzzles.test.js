@@ -252,4 +252,80 @@ describe('Phase 11: Puzzles, Importer, Daily, Hint Half-Credit', () => {
     expect(nonMateRes.body.correct).toBe(false);
     expect(nonMateRes.body.done).toBe(true);
   });
+
+  it('persists puzzle levels and stars per user in SQLite and isolates users', async () => {
+    const alice = createUserWithCookie('lvl_alice');
+    const bob = createUserWithCookie('lvl_bob');
+
+    // Unauthenticated cannot save progress
+    const unauth = await request(app)
+      .post('/api/puzzles/levels/1/progress')
+      .send({ puzzleIndex: 0, solved: true, stars: 3 });
+    expect(unauth.status).toBe(401);
+
+    // Reject invalid level or puzzleIndex
+    const badLevel = await request(app)
+      .post('/api/puzzles/levels/99/progress')
+      .set('Cookie', [alice.cookie])
+      .send({ puzzleIndex: 0, solved: true, stars: 3 });
+    expect(badLevel.status).toBe(400);
+
+    const badIdx = await request(app)
+      .post('/api/puzzles/levels/1/progress')
+      .set('Cookie', [alice.cookie])
+      .send({ puzzleIndex: 5, solved: true, stars: 3 });
+    expect(badIdx.status).toBe(400);
+
+    // Alice completes all 5 puzzles in level 1 (one with 2 stars, others with 3)
+    for (let i = 0; i < 5; i += 1) {
+      const saveRes = await request(app)
+        .post('/api/puzzles/levels/1/progress')
+        .set('Cookie', [alice.cookie])
+        .send({ puzzleIndex: i, solved: true, stars: i === 2 ? 2 : 3 });
+      expect(saveRes.status).toBe(200);
+      expect(saveRes.body.solvedCount).toBe(i + 1);
+      expect(saveRes.body.completed).toBe(i === 4);
+    }
+
+    // Replaying slot 2 with lower stars must not downgrade saved stars
+    await request(app)
+      .post('/api/puzzles/levels/1/progress')
+      .set('Cookie', [alice.cookie])
+      .send({ puzzleIndex: 2, solved: true, stars: 1 });
+
+    // Alice has level 1 completed (min 2 stars) and level 2 unlocked
+    const aliceLevels = await request(app)
+      .get('/api/puzzles/levels')
+      .set('Cookie', [alice.cookie]);
+    expect(aliceLevels.status).toBe(200);
+    expect(aliceLevels.body.levels[0]).toMatchObject({
+      level: 1,
+      solvedCount: 5,
+      completed: true,
+      stars: 2,
+      unlocked: true,
+    });
+    expect(aliceLevels.body.levels[1]).toMatchObject({
+      level: 2,
+      solvedCount: 0,
+      unlocked: true,
+    });
+
+    // Bob is completely unaffected (still 0/5 on level 1, level 2 locked)
+    const bobLevels = await request(app)
+      .get('/api/puzzles/levels')
+      .set('Cookie', [bob.cookie]);
+    expect(bobLevels.status).toBe(200);
+    expect(bobLevels.body.levels[0]).toMatchObject({
+      level: 1,
+      solvedCount: 0,
+      completed: false,
+      stars: 0,
+      unlocked: true,
+    });
+    expect(bobLevels.body.levels[1]).toMatchObject({
+      level: 2,
+      unlocked: false,
+    });
+  });
 });

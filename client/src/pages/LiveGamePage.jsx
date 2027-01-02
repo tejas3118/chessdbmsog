@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
 import { useGameSocket } from '../hooks/useGameSocket.js';
 import { useChessSounds } from '../hooks/useChessSounds.js';
+import { usePostGameReview } from '../hooks/usePostGameReview.js';
 import { validatePremove } from '../utils/gameplayPrefs.js';
 import { chess960View } from '../chess/chess960View.js';
 
@@ -357,6 +358,17 @@ export function LiveGamePage() {
     }
   };
 
+  const postGameReview = usePostGameReview({
+    gameId: gameMeta?.id || null,
+    initialFen: gameMeta?.initial_fen || undefined,
+    moves,
+    gameOver,
+    variant: gameMeta?.variant || 'standard',
+    playerColor: myColor || 'w',
+    canSave: Boolean(user && myColor),
+    depth: 10,
+  });
+
   if (status === 'loading') return <div className="card">Loading game...</div>;
 
   if (status === 'error') {
@@ -538,6 +550,12 @@ export function LiveGamePage() {
           variant={gameMeta?.variant || 'standard'}
           gameOver={gameOver}
           ratingDelta={ratingDelta}
+          counts={postGameReview.counts}
+          partialCounts={postGameReview.partialCounts}
+          analyzing={postGameReview.analyzing}
+          progress={postGameReview.progress}
+          total={postGameReview.total}
+          analysisError={postGameReview.error}
           onNewGame={() => navigate('/play')}
           onReview={!gameMeta?.variant || gameMeta.variant === 'standard' ? () => navigate(`/game/${gameId}/review`) : null}
           onRematch={myColor ? handleRematch : null}

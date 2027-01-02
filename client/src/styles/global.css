@@ -1382,9 +1382,16 @@ textarea:-webkit-autofill {
   min-width: 0;
 }
 
+.puzzle-board-stack {
+  width: 100%;
+  max-width: min(calc(100vh - 150px), calc(100vw - var(--sidebar-width) - 420px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
 .puzzle-board-frame {
   width: 100%;
-  max-width: min(calc(100vh - 32px), calc(100vw - var(--sidebar-width) - 420px));
   aspect-ratio: 1 / 1;
   border-radius: 6px;
   overflow: hidden;

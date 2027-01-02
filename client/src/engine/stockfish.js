@@ -136,7 +136,9 @@ export function createStockfishEngine(workerPath = '/engine/stockfish-19-lite-si
           reject,
         };
         send(`position fen ${fen}`);
-        if (movetime != null) {
+        if (movetime != null && depth != null) {
+          send(`go depth ${depth} movetime ${movetime}`);
+        } else if (movetime != null) {
           send(`go movetime ${movetime}`);
         } else {
           send(`go depth ${depth}`);

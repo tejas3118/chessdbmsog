@@ -87,18 +87,15 @@ export function PuzzleDailySetPage() {
     persistLocal(nextHearts, nextFailed);
   };
 
-  const handleSolved = async () => {
+  const handleSolved = async ({ firstTry = true } = {}) => {
     const next = new Set(solvedSet);
     next.add(idx);
     setSolvedSet(next);
-    if (user && data && !practiceMode) {
+    if (user && data && !practiceMode && firstTry) {
       await apiFetch('/api/puzzles/daily-set/progress', {
         method: 'POST',
         body: JSON.stringify({ date: data.date, puzzleIndex: idx, solved: true }),
       }).catch(() => {});
-    }
-    if (data && idx < data.puzzles.length - 1) {
-      setTimeout(() => setIdx((i) => i + 1), 700);
     }
   };
 
@@ -128,6 +125,7 @@ export function PuzzleDailySetPage() {
             hintTrigger={hintTrigger}
             solutionTrigger={solutionTrigger}
             onSolved={handleSolved}
+            onNext={data && idx < data.puzzles.length - 1 ? () => setIdx((i) => i + 1) : null}
             onFailed={({ forced }) => loseHeart(Boolean(forced))}
           />
         ) : (

@@ -127,7 +127,12 @@ export function createPuzzleModesRoutes({ db, authMiddleware }) {
     const userId = req.user?.id ?? null;
     const progress = userId
       ? db
-          .prepare('SELECT puzzle_index, solved, stars FROM puzzle_level_progress WHERE user_id = ? AND level = ?')
+          .prepare(
+            `SELECT puzzle_index, solved, stars
+             FROM puzzle_level_progress
+             WHERE user_id = ? AND level = ?
+             ORDER BY puzzle_index ASC`
+          )
           .all(userId, level)
       : [];
 
@@ -135,10 +140,22 @@ export function createPuzzleModesRoutes({ db, authMiddleware }) {
   });
 
   router.post('/levels/:level/progress', authMiddleware.requireAuth, (req, res) => {
-    const level = Math.max(1, Math.min(50, Number(req.params.level) || 1));
-    const puzzleIndex = Number(req.body?.puzzleIndex ?? 0);
+    const level = Number(req.params.level);
+    const puzzleIndex = Number(req.body?.puzzleIndex);
+    if (!Number.isInteger(level) || level < 1 || level > 50) {
+      return res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: 'level must be an integer between 1 and 50.' },
+      });
+    }
+    if (!Number.isInteger(puzzleIndex) || puzzleIndex < 0 || puzzleIndex > 4) {
+      return res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: 'puzzleIndex must be an integer between 0 and 4.' },
+      });
+    }
+
     const solved = req.body?.solved ? 1 : 0;
-    const stars = Math.max(1, Math.min(3, Number(req.body?.stars ?? 1)));
+    const rawStars = Number(req.body?.stars ?? (solved ? 1 : 0));
+    const stars = solved ? Math.max(1, Math.min(3, Math.trunc(Number.isFinite(rawStars) ? rawStars : 1))) : 0;
 
     db.prepare(
       `INSERT INTO puzzle_level_progress (user_id, level, puzzle_index, solved, stars, updated_at)
@@ -149,7 +166,27 @@ export function createPuzzleModesRoutes({ db, authMiddleware }) {
          updated_at = datetime('now')`
     ).run(req.user.id, level, puzzleIndex, solved, stars);
 
-    res.json({ ok: true });
+    const progress = db
+      .prepare(
+        `SELECT puzzle_index, solved, stars
+         FROM puzzle_level_progress
+         WHERE user_id = ? AND level = ?
+         ORDER BY puzzle_index ASC`
+      )
+      .all(req.user.id, level);
+    const solvedCount = progress.filter((p) => p.solved === 1).length;
+    const completed = solvedCount >= 5;
+
+    return res.json({
+      ok: true,
+      level,
+      puzzleIndex,
+      solved,
+      stars,
+      solvedCount,
+      completed,
+      progress,
+    });
   });
 
   // 2. Daily Puzzle Set (5 puzzles, different themes, seeded by UTC date)

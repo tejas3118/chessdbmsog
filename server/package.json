@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "better-sqlite3": "^11.10.0",
+    "better-sqlite3": "^13.2.0",
     "chess.js": "^1.4.0",
     "chessops": "^0.14.2",
     "cookie-parser": "^1.4.7",

@@ -75,10 +75,11 @@ export function PuzzleCustomPage() {
             hideControls={true}
             hintTrigger={hintTrigger}
             solutionTrigger={solutionTrigger}
-            onSolved={() => {
-              recordAttempt(puzzle.id, true);
-              setTimeout(() => setIdx((i) => (i + 1) % puzzles.length), 700);
+            onSolved={({ mistakes, usedHelp, firstTry }) => {
+              const isFirstTry = firstTry ?? (mistakes === 0 && !usedHelp);
+              recordAttempt(puzzle.id, isFirstTry);
             }}
+            onNext={() => setIdx((i) => (i + 1) % puzzles.length)}
             onFailed={({ forced }) => {
               if (forced) recordAttempt(puzzle.id, false);
             }}

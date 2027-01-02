@@ -14,6 +14,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { createStockfishEngine } from '../engine/stockfish.js';
 import { computeCapturedAndMaterial, findCheckSquare } from '../hooks/useChessGame.js';
 import { useChessSounds } from '../hooks/useChessSounds.js';
+import { usePostGameReview } from '../hooks/usePostGameReview.js';
 import { validatePremove } from '../utils/gameplayPrefs.js';
 
 function BotAvatar({ name, elo }) {
@@ -63,6 +64,16 @@ export function PlayComputerPage() {
   const [openGroups, setOpenGroups] = useState({});
   const { playSound, playMoveSound } = useChessSounds();
   const engineRef = useRef(null);
+  const sessionIdRef = useRef(0);
+
+  const resetEngine = useCallback(() => {
+    if (engineRef.current) {
+      engineRef.current.terminate();
+      engineRef.current = null;
+    }
+    engineRef.current = createStockfishEngine();
+    return engineRef.current;
+  }, []);
 
   // Lobby state
   const [categories, setCategories] = useState([]);
@@ -96,33 +107,63 @@ export function PlayComputerPage() {
   const [whiteTimeMs, setWhiteTimeMs] = useState(600000);
   const [blackTimeMs, setBlackTimeMs] = useState(600000);
 
+  const postGameReview = usePostGameReview({
+    gameId: activeGame?.id || null,
+    initialFen: activeGame?.initial_fen || undefined,
+    moves,
+    gameOver,
+    variant: 'standard',
+    playerColor: activeGame?.human_color || 'w',
+    canSave: Boolean(user && activeGame?.id),
+    depth: 10,
+  });
+
   useEffect(() => {
-    engineRef.current = createStockfishEngine();
+    resetEngine();
     return () => {
+      sessionIdRef.current += 1;
       engineRef.current?.terminate();
       engineRef.current = null;
     };
+  }, [resetEngine]);
+
+  const loadLobby = useCallback(async (attempt = 0) => {
+    setLoadingLobby(true);
+    setError('');
+    try {
+      const [botData, tcData] = await Promise.all([
+        apiFetch('/api/bots'),
+        apiFetch('/api/challenges/time-controls'),
+      ]);
+      const cats = botData.categories || [];
+      setCategories(cats);
+      const firstBot = cats.flatMap((c) => c.bots)[0];
+      if (firstBot) setSelectedBotId((prev) => prev || firstBot.id);
+      const tcs = tcData.timeControls || [];
+      setTimeControls(tcs);
+      const rapid10 = tcs.find((t) => t.base_seconds === 600 && t.increment_seconds === 0);
+      if (rapid10) setSelectedTcId((prev) => prev || String(rapid10.id));
+      else if (tcs[0]) setSelectedTcId((prev) => prev || String(tcs[0].id));
+    } catch (err) {
+      const isTransient = err?.status === 502 || err?.status === 503 || err?.status === 504;
+      if (isTransient && attempt < 1) {
+        await new Promise((r) => setTimeout(r, 400));
+        return loadLobby(attempt + 1);
+      }
+      if (isTransient) {
+        setError('Cannot reach the game server (502). Make sure the backend server is running on port 4000, then click Retry.');
+      } else {
+        setError(err.message || 'Failed to load bots.');
+      }
+    } finally {
+      setLoadingLobby(false);
+    }
+    return undefined;
   }, []);
 
   useEffect(() => {
-    Promise.all([
-      apiFetch('/api/bots'),
-      apiFetch('/api/challenges/time-controls'),
-    ])
-      .then(([botData, tcData]) => {
-        const cats = botData.categories || [];
-        setCategories(cats);
-        const firstBot = cats.flatMap((c) => c.bots)[0];
-        if (firstBot) setSelectedBotId(firstBot.id);
-        const tcs = tcData.timeControls || [];
-        setTimeControls(tcs);
-        const rapid10 = tcs.find((t) => t.base_seconds === 600 && t.increment_seconds === 0);
-        if (rapid10) setSelectedTcId(String(rapid10.id));
-        else if (tcs[0]) setSelectedTcId(String(tcs[0].id));
-      })
-      .catch((err) => setError(err.message || 'Failed to load bots.'))
-      .finally(() => setLoadingLobby(false));
-  }, []);
+    loadLobby();
+  }, [loadLobby]);
 
   const derived = useMemo(() => {
     const chess = activeGame?.initial_fen ? new Chess(activeGame.initial_fen) : new Chess();
@@ -182,34 +223,38 @@ export function PlayComputerPage() {
   }, [activeGame, gameOver, derived.turn, selectedTcId, playSound]);
 
   const requestBotReply = useCallback(
-    async (gameObj, botObj, currentFen) => {
-      if (!engineRef.current) return;
+    async (gameObj, botObj, currentFen, sessionId = sessionIdRef.current) => {
+      const engine = engineRef.current;
+      if (!engine || sessionId !== sessionIdRef.current) return;
       setBotThinking(true);
       try {
         const cfg = getBotEngineConfig(botObj.elo);
         if (cfg.limitStrength) {
-          await engineRef.current.setOption('UCI_LimitStrength', 'true');
-          await engineRef.current.setOption('UCI_Elo', String(cfg.uciElo));
+          await engine.setOption('UCI_LimitStrength', 'true');
+          await engine.setOption('UCI_Elo', String(cfg.uciElo));
         } else {
-          await engineRef.current.setOption('UCI_LimitStrength', 'false');
-          await engineRef.current.setOption('Skill Level', String(cfg.skillLevel));
+          await engine.setOption('UCI_LimitStrength', 'false');
+          await engine.setOption('Skill Level', String(cfg.skillLevel));
         }
+        if (sessionId !== sessionIdRef.current) return;
 
-        const evalRes = await engineRef.current.evaluate({
+        const evalRes = await engine.evaluate({
           fen: currentFen,
           depth: cfg.depth,
           multiPv: 1,
         });
 
         const bestUci = evalRes.bestmove;
-        if (!bestUci || evalRes.cancelled) return;
+        if (!bestUci || evalRes.cancelled || sessionId !== sessionIdRef.current) return;
 
         await new Promise((r) => setTimeout(r, cfg.delayMs));
+        if (sessionId !== sessionIdRef.current) return;
 
         const res = await apiFetch(`/api/games/${gameObj.id}/bot-reply`, {
           method: 'POST',
           body: JSON.stringify({ uci: bestUci }),
         });
+        if (sessionId !== sessionIdRef.current) return;
 
         setMoves((prev) => {
           const next = [...prev, res.move];
@@ -230,20 +275,45 @@ export function PlayComputerPage() {
           setBotReaction('Your move.');
         }
       } catch (err) {
-        setError(err.message || 'Bot move failed.');
+        if (sessionId === sessionIdRef.current) {
+          setError(err.message || 'Bot move failed.');
+        }
       } finally {
-        setBotThinking(false);
+        if (sessionId === sessionIdRef.current) {
+          setBotThinking(false);
+        }
       }
     },
     [playMoveSound]
   );
 
+  const exitToLobby = useCallback(() => {
+    sessionIdRef.current += 1;
+    resetEngine();
+    setActiveGame(null);
+    setActiveBot(null);
+    setMoves([]);
+    setViewPly(0);
+    setHintSquare(null);
+    setPremove(null);
+    setBotThinking(false);
+    setBotReaction('');
+    setGameOver(null);
+    setModalDismissed(false);
+    setConfirmResign(false);
+    setError('');
+  }, [resetEngine]);
+
   const handleStart = async () => {
     if (!selectedBotId) return;
+    const sessionId = ++sessionIdRef.current;
+    resetEngine();
     setError('');
     setGameOver(null);
     setModalDismissed(false);
     setHintSquare(null);
+    setPremove(null);
+    setBotThinking(false);
     setConfirmResign(false);
     try {
       const data = await apiFetch('/api/games/bot', {
@@ -254,6 +324,7 @@ export function PlayComputerPage() {
           time_control_id: selectedTcId ? Number(selectedTcId) : null,
         }),
       });
+      if (sessionId !== sessionIdRef.current) return;
       setActiveGame(data.game);
       setActiveBot(data.bot);
       setBotReaction(data.bot?.personality_quote || 'Let us play!');
@@ -266,46 +337,59 @@ export function PlayComputerPage() {
 
       // If human chose Black, bot makes the first move
       if (data.game.human_color === 'b') {
-        requestBotReply(data.game, data.bot, data.game.initial_fen);
+        requestBotReply(data.game, data.bot, data.game.initial_fen, sessionId);
       }
     } catch (err) {
-      setError(err.message || 'Could not start bot game.');
+      if (sessionId !== sessionIdRef.current) return;
+      const isTransient = err?.status === 502 || err?.status === 503 || err?.status === 504;
+      setError(
+        isTransient
+          ? 'Cannot reach the game server (502). Make sure the backend server is running on port 4000.'
+          : err.message || 'Could not start bot game.'
+      );
     }
   };
 
-  const handleHumanMove = (from, to, promotion) => {
-    if (!activeGame || gameOver || botThinking || !derived.isLiveView) return false;
-    if (derived.turn !== activeGame.human_color) return false;
+  const handleHumanMove = useCallback(
+    (from, to, promotion) => {
+      if (!activeGame || gameOver || botThinking || !derived.isLiveView) return false;
+      if (derived.turn !== activeGame.human_color) return false;
 
-    setHintSquare(null);
-    setError('');
+      const sessionId = sessionIdRef.current;
+      setHintSquare(null);
+      setError('');
 
-    apiFetch(`/api/games/${activeGame.id}/bot-move`, {
-      method: 'POST',
-      body: JSON.stringify({ from, to, ...(promotion ? { promotion } : {}) }),
-    })
-      .then((res) => {
-        setMoves((prev) => {
-          const next = [...prev, res.move];
-          setViewPly(next.length);
-          return next;
+      apiFetch(`/api/games/${activeGame.id}/bot-move`, {
+        method: 'POST',
+        body: JSON.stringify({ from, to, ...(promotion ? { promotion } : {}) }),
+      })
+        .then((res) => {
+          if (sessionId !== sessionIdRef.current) return;
+          setMoves((prev) => {
+            const next = [...prev, res.move];
+            setViewPly(next.length);
+            return next;
+          });
+
+          playMoveSound(res.move, { gameOver: Boolean(res.gameOver) });
+          if (res.gameOver) {
+            setGameOver({ result: res.gameOver.result, reason: res.gameOver.termination });
+            setModalDismissed(false);
+            return;
+          }
+
+          requestBotReply(activeGame, activeBot, res.fen, sessionId);
+        })
+        .catch((err) => {
+          if (sessionId === sessionIdRef.current) {
+            setError(err.message || 'Illegal move.');
+          }
         });
 
-        playMoveSound(res.move, { gameOver: Boolean(res.gameOver) });
-        if (res.gameOver) {
-          setGameOver({ result: res.gameOver.result, reason: res.gameOver.termination });
-          setModalDismissed(false);
-          return;
-        }
-
-        requestBotReply(activeGame, activeBot, res.fen);
-      })
-      .catch((err) => {
-        setError(err.message || 'Illegal move.');
-      });
-
-    return true;
-  };
+      return true;
+    },
+    [activeGame, activeBot, gameOver, botThinking, derived.isLiveView, derived.turn, playMoveSound, requestBotReply]
+  );
 
   const handleUndo = async () => {
     if (!activeGame || gameOver || botThinking || moves.length === 0) return;
@@ -392,7 +476,14 @@ export function PlayComputerPage() {
           </Link>
         </div>
 
-        {error && <div className="alert alert-error">{error}</div>}
+        {error && (
+          <div className="alert alert-error" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <span>{error}</span>
+            <button type="button" className="btn btn-secondary" onClick={() => loadLobby(0)}>
+              Retry
+            </button>
+          </div>
+        )}
 
         {loadingLobby ? (
           <div className="card">Loading bots...</div>
@@ -702,10 +793,7 @@ export function PlayComputerPage() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => {
-                setActiveGame(null);
-                setGameOver(null);
-              }}
+              onClick={exitToLobby}
             >
               Choose Bot
             </button>
@@ -716,10 +804,13 @@ export function PlayComputerPage() {
       {!modalDismissed && (
         <GameOverModal
           gameOver={gameOver}
-          onNewGame={() => {
-            setActiveGame(null);
-            setGameOver(null);
-          }}
+          counts={postGameReview.counts}
+          partialCounts={postGameReview.partialCounts}
+          analyzing={postGameReview.analyzing}
+          progress={postGameReview.progress}
+          total={postGameReview.total}
+          analysisError={postGameReview.error}
+          onNewGame={exitToLobby}
           onRematch={handleStart}
           rematchLabel="Rematch"
           onReview={() => navigate(`/game/${activeGame.id}/review`)}

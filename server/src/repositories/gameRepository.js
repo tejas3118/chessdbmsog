@@ -128,6 +128,45 @@ export function createGameRepository(db) {
       return this.findGameRow(Number(res.lastInsertRowid));
     },
 
+    closeActiveBotGamesForUser(userId) {
+      const rows = db
+        .prepare(
+          `SELECT g.id, g.white_user_id,
+                  (SELECT COUNT(*) FROM moves m WHERE m.game_id = g.id) AS move_count
+           FROM games g
+           WHERE g.status = 'active'
+             AND g.bot_id IS NOT NULL
+             AND (g.white_user_id = ? OR g.black_user_id = ?)`
+        )
+        .all(userId, userId);
+
+      for (const g of rows) {
+        if (g.move_count === 0) {
+          db.prepare(
+            `UPDATE games
+             SET status = 'aborted',
+                 result = NULL,
+                 termination = 'aborted',
+                 ended_at = datetime('now'),
+                 version = version + 1
+             WHERE id = ? AND status = 'active'`
+          ).run(g.id);
+        } else {
+          const result = g.white_user_id ? '0-1' : '1-0';
+          db.prepare(
+            `UPDATE games
+             SET status = 'finished',
+                 result = ?,
+                 termination = 'abandonment',
+                 ended_at = datetime('now'),
+                 version = version + 1
+             WHERE id = ? AND status = 'active'`
+          ).run(result, g.id);
+        }
+      }
+      return rows.length;
+    },
+
     createBotGame({
       whiteUserId,
       blackUserId,
@@ -137,25 +176,32 @@ export function createGameRepository(db) {
       whiteTimeMs,
       blackTimeMs,
     }) {
-      const res = db
-        .prepare(
-          `INSERT INTO games (
-             white_user_id, black_user_id, bot_id, time_control_id, is_rated,
-             status, initial_fen, current_fen, pgn, white_time_ms, black_time_ms
-           )
-           VALUES (?, ?, ?, ?, 0, 'active', ?, ?, '', ?, ?)`
-        )
-        .run(
-          whiteUserId ?? null,
-          blackUserId ?? null,
-          botId,
-          timeControlId,
-          initialFen,
-          initialFen,
-          whiteTimeMs,
-          blackTimeMs
-        );
-      return this.findGameRow(Number(res.lastInsertRowid));
+      const humanUserId = whiteUserId ?? blackUserId;
+      const tx = db.transaction(() => {
+        if (humanUserId) {
+          this.closeActiveBotGamesForUser(humanUserId);
+        }
+        const res = db
+          .prepare(
+            `INSERT INTO games (
+               white_user_id, black_user_id, bot_id, time_control_id, is_rated,
+               status, initial_fen, current_fen, pgn, white_time_ms, black_time_ms
+             )
+             VALUES (?, ?, ?, ?, 0, 'active', ?, ?, '', ?, ?)`
+          )
+          .run(
+            whiteUserId ?? null,
+            blackUserId ?? null,
+            botId,
+            timeControlId,
+            initialFen,
+            initialFen,
+            whiteTimeMs,
+            blackTimeMs
+          );
+        return this.findGameRow(Number(res.lastInsertRowid));
+      });
+      return tx();
     },
 
     undoBotMoves({ gameId, minPlyToKeep, fenAfter, pgn }) {

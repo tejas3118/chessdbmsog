@@ -9,6 +9,7 @@ import { MoveList } from '../components/chess/MoveList.jsx';
 import { CoachAvatar } from '../components/CoachAvatar.jsx';
 import { createStockfishEngine } from '../engine/stockfish.js';
 import { useChessSounds } from '../hooks/useChessSounds.js';
+import { usePostGameReview } from '../hooks/usePostGameReview.js';
 import { speakCoachLine, stopCoachSpeech } from '../utils/coachSpeech.js';
 
 const LEVEL_ELO = {
@@ -25,7 +26,7 @@ function getCoachEngineConfig(elo) {
 
 export function PlayCoachPage() {
   const navigate = useNavigate();
-  const { preferences } = useAuth();
+  const { preferences, user } = useAuth();
   const { playSound, playMoveSound } = useChessSounds();
   const voicePref = preferences?.coach_voice !== undefined ? Boolean(preferences.coach_voice) : true;
 
@@ -49,6 +50,17 @@ export function PlayCoachPage() {
   const [mood, setMood] = useState('neutral');
   const lastLineIdsRef = useRef([]);
   const engineRef = useRef(null);
+
+  const postGameReview = usePostGameReview({
+    gameId: activeGame?.id || null,
+    initialFen: activeGame?.initial_fen || undefined,
+    moves,
+    gameOver,
+    variant: 'standard',
+    playerColor: activeGame?.human_color || 'w',
+    canSave: Boolean(user && activeGame?.id),
+    depth: 10,
+  });
 
   const selectedCoach = useMemo(() => {
     const id = preferences?.coach_id ?? 1;
@@ -389,9 +401,15 @@ export function PlayCoachPage() {
       {!modalDismissed && gameOver && (
         <GameOverModal
           gameOver={gameOver}
+          counts={postGameReview.counts}
+          partialCounts={postGameReview.partialCounts}
+          analyzing={postGameReview.analyzing}
+          progress={postGameReview.progress}
+          total={postGameReview.total}
+          analysisError={postGameReview.error}
           onNewGame={() => setActiveGame(null)}
           onRematch={startGame}
-          onReview={() => navigate(`/review/${activeGame.id}`)}
+          onReview={() => navigate(`/game/${activeGame.id}/review`)}
           onClose={() => setModalDismissed(true)}
         />
       )}

@@ -7,6 +7,9 @@ import { PlayerCard } from '../components/chess/PlayerCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useChessGame } from '../hooks/useChessGame.js';
 import { useChessSounds } from '../hooks/useChessSounds.js';
+import { usePostGameReview } from '../hooks/usePostGameReview.js';
+
+const DEFAULT_START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 const LOCAL_TIME_CONTROLS = [
   { id: 'none', label: 'No timer', baseMs: 0, incMs: 0 },
@@ -31,8 +34,19 @@ export function LocalPlayPage() {
   const [fenInput, setFenInput] = useState('');
   const [fenError, setFenError] = useState('');
   const [copyMsg, setCopyMsg] = useState('');
+  const [startFen, setStartFen] = useState(DEFAULT_START_FEN);
 
   const effectiveGameOver = timeoutResult || game.gameOver;
+  const postGameReview = usePostGameReview({
+    gameId: null,
+    initialFen: startFen,
+    moves: game.history,
+    gameOver: effectiveGameOver,
+    variant: 'standard',
+    playerColor: game.orientation === 'black' ? 'b' : 'w',
+    canSave: false,
+    depth: 10,
+  });
   const hasTimer = selectedTc.baseMs > 0;
   const clockRunning = hasTimer && game.history.length > 0 && !effectiveGameOver;
 
@@ -90,6 +104,7 @@ export function LocalPlayPage() {
     const tc = nextTc && Number.isFinite(Number(nextTc.baseMs)) ? nextTc : selectedTc;
     const base = Number(tc.baseMs) || LOCAL_TIME_CONTROLS[4].baseMs;
     game.reset();
+    setStartFen(DEFAULT_START_FEN);
     setWhiteTimeMs(base);
     setBlackTimeMs(base);
     setTimeoutResult(null);
@@ -106,6 +121,7 @@ export function LocalPlayPage() {
       return;
     }
     setTimeoutResult(null);
+    setStartFen(fenInput.trim());
     setModalDismissed(false);
   };
 
@@ -259,6 +275,12 @@ export function LocalPlayPage() {
       {!modalDismissed && (
         <GameOverModal
           gameOver={effectiveGameOver}
+          counts={postGameReview.counts}
+          partialCounts={postGameReview.partialCounts}
+          analyzing={postGameReview.analyzing}
+          progress={postGameReview.progress}
+          total={postGameReview.total}
+          analysisError={postGameReview.error}
           onNewGame={handleNewGame}
           onClose={() => setModalDismissed(true)}
         />

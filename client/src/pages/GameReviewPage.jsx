@@ -6,8 +6,8 @@ import { GameBoard } from '../components/chess/GameBoard.jsx';
 import { EvalBar } from '../components/chess/EvalBar.jsx';
 import { MoveList } from '../components/chess/MoveList.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { createStockfishEngine } from '../engine/stockfish.js';
-import { winPercent, summarise } from '../utils/review.js';
+import { analyzeGamePositions, saveGameReview } from '../utils/gameAnalysis.js';
+import { winPercent } from '../utils/review.js';
 import { evalBarWhitePercent, formatScore } from '../utils/analysisHelpers.js';
 import { classificationLabels, classificationStyle } from '../utils/reviewClassification.js';
 
@@ -44,12 +44,10 @@ export function GameReviewPage() {
   const [retryFeedback, setRetryFeedback] = useState('');
   const [error, setError] = useState('');
   const [unsaved, setUnsaved] = useState(false);
-  const job = useRef(null);
+  const jobRef = useRef(0);
 
   function cancel() {
-    const active = job.current;
-    job.current = null;
-    active?.terminate();
+    jobRef.current += 1;
     setRunning(false);
   }
 
@@ -60,47 +58,37 @@ export function GameReviewPage() {
       .then(([g, r]) => { if (live) { setGame(g.game); setReview(r.review); } })
       .catch(e => { if (live) setError(e.message); })
       .finally(() => { if (live) setLoading(false); });
-    return () => { live = false; const active = job.current; job.current = null; active?.terminate(); };
+    return () => { live = false; jobRef.current += 1; };
   }, [id]);
 
   async function save(data) {
-    const result = await apiFetch(`/api/games/${id}/review`, { method: 'POST', body: JSON.stringify(data) });
-    setReview(result.review); setUnsaved(false);
+    const saved = await saveGameReview(id, data);
+    setReview(saved); setUnsaved(false);
   }
 
   async function start() {
-    const engine = createStockfishEngine();
-    job.current = engine;
+    const runId = ++jobRef.current;
+    const isCancelled = () => jobRef.current !== runId;
     setRunning(true); setProgress(0); setError('');
     try {
-      const positions = [game.initial_fen, ...game.moves.map(m => m.fen_after)];
-      const series = [];
-      for (const fen of positions) {
-        if (job.current !== engine) return;
-        const chess = new Chess(fen);
-        let entry;
-        if (chess.isGameOver()) {
-          entry = { cp: chess.isCheckmate() ? null : 0, mate: chess.isCheckmate() ? (chess.turn() === 'w' ? -1 : 1) : null, bestmove: null };
-        } else {
-          const result = await engine.evaluate({ fen, depth: 14, multiPv: 1 });
-          if (job.current !== engine) return;
-          const line = result.lines[0];
-          if (!line) throw new Error('Engine returned no evaluation.');
-          entry = { cp: line.mate == null ? (line.scoreCp ?? 0) : null,
-            mate: line.mate == null ? null : (line.mate || (chess.turn() === 'w' ? -1 : 1)),
-            bestmove: result.bestmove };
-        }
-        series.push(entry); setProgress(series.length);
-      }
-      const data = summarise(series, game.moves, game.initial_fen.split(' ')[1]);
+      const data = await analyzeGamePositions({
+        initialFen: game.initial_fen,
+        moves: game.moves,
+        depth: 12,
+        multiPv: 2,
+        shouldCancel: isCancelled,
+        onProgress: (done) => {
+          if (!isCancelled()) setProgress(done);
+        },
+      });
+      if (!data || isCancelled()) return;
       const { counts, ...payload } = data;
       setReview(payload); setUnsaved(true);
       try { await save(payload); } catch (e) { setError(`Review could not be saved: ${e.message}`); }
     } catch (e) {
-      if (job.current === engine) setError(e.message || 'Analysis failed.');
+      if (!isCancelled()) setError(e.message || 'Analysis failed.');
     } finally {
-      engine.terminate();
-      if (job.current === engine) { job.current = null; setRunning(false); }
+      if (!isCancelled()) setRunning(false);
     }
   }
 
@@ -198,7 +186,9 @@ export function GameReviewPage() {
             {selectedMove?.classification && (
               <div className="card" style={{ background: 'var(--bg-surface-2)' }}>
                 <strong>Coach</strong>:{' '}
-                {selectedMove.classification === 'blunder'
+                {selectedMove.classification === 'brilliant'
+                  ? 'Brilliant sacrifice! That move creates decisive play.'
+                  : selectedMove.classification === 'blunder'
                   ? 'That was a blunder—check for hanging pieces or tactics.'
                   : selectedMove.classification === 'mistake'
                   ? 'A mistake here; look for a more active continuation.'
