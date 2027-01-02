@@ -30,3 +30,5 @@
   as unverified. Rerun to fill missing metadata.
 - [x] Forgot password with email 6-digit OTP verification (migration 018) and login success animation.
 
+
+- [x] Removed the four approved Hindi course records and their course associations, preserving lessons and lesson progress. Updated the English course catalog and seed metadata handling. Temporary-copy removal and repeat seeding passed with mocked YouTube responses at 25 courses. Live import and link verification are left to the seed command.

@@ -6,11 +6,18 @@ import './CoursesPage.css';
 
 function CourseCard({ course:c }) {
   return <Link className="course-card" to={'/courses/'+c.id}>
-    <img src={c.thumbnail_url} alt="" onError={e=>{e.currentTarget.src='/course-placeholder.svg';}} />
-    <strong>{c.title}</strong><span>{c.author}</span>
-    <div className="course-card-meta"><span>{c.level} · {c.category}</span>
-      <span>{c.review_count ? Number(c.rating).toFixed(1)+' ★ ('+c.review_count+')' : 'No reviews'}</span></div>
-    {!!c.enrolled && <div className="course-progress"><i style={{width:c.percent+'%'}} /></div>}
+    <img className="course-card-image" src={c.thumbnail_url} alt="" onError={e=>{
+      if (!e.currentTarget.src.endsWith('/course-placeholder.svg')) e.currentTarget.src='/course-placeholder.svg';
+    }} />
+    <div className="course-card-copy">
+      <strong className="course-card-title">{c.title}</strong>
+      <span className="course-card-author">{c.author}</span>
+    </div>
+    <div className="course-card-meta">
+      <div className="course-badges"><span className="course-badge">{c.level}</span><span className="course-badge">{c.category}</span></div>
+      <span className="course-rating">{c.review_count ? <><span aria-hidden="true">★</span> {Number(c.rating).toFixed(1)} ({c.review_count})</> : 'No reviews'}</span>
+    </div>
+    {!!c.enrolled && <div className="course-progress" role="progressbar" aria-label="Course completion" aria-valuenow={Math.round(c.percent)} aria-valuemin={0} aria-valuemax={100}><i style={{width:c.percent+'%'}} /></div>}
   </Link>;
 }
 export function CoursesPage() {
@@ -70,26 +77,30 @@ export function CourseDetailPage() {
   if (!course) return <div className="card">{error || 'Loading course…'}</div>;
   const own=course.reviews.find(r=>r.user_id===user?.id);
   return <div className="courses-page course-detail">
-    <Link to="/courses">← Courses</Link><h1>{course.title}</h1>
-    <div className="course-detail-header"><img src={course.thumbnail_url} alt=""/>
-      <div><p>{course.author} · {course.level} · {course.category} · {course.language}</p>
+    <Link className="course-back" to="/courses">← Courses</Link>
+    <h1>{course.title}</h1>
+    <div className="course-detail-header"><img src={course.thumbnail_url} alt="" onError={e=>{
+      if (!e.currentTarget.src.endsWith('/course-placeholder.svg')) e.currentTarget.src='/course-placeholder.svg';
+    }}/>
+      <div className="course-detail-info"><p className="course-detail-author">{course.author}</p>
+      <div className="course-badges"><span className="course-badge">{course.level}</span><span className="course-badge">{course.category}</span><span className="course-badge">{course.language}</span></div>
       <p>{course.description}</p>
       {course.enrolled ? <strong>Enrolled</strong> : user ?
         <button className="btn btn-primary" onClick={()=>action('/enroll',{method:'POST'})}>Enroll free</button> :
         <Link className="btn btn-primary" to="/login">Sign in to enroll</Link>}</div></div>
     {error && <p role="alert">{error}</p>}
-    <h2>Lessons</h2><ol className="course-lessons">{course.lessons.map(l=><li key={l.id}>
+    <section className="course-detail-section"><h2>Lessons</h2><ol className="course-lessons">{course.lessons.map(l=><li key={l.id}>
       <Link to={'/learn/'+l.id}>{l.title}</Link>
       {course.enrolled && <button className="btn btn-secondary" disabled={!!l.completed}
         onClick={()=>action('/lessons/'+l.id+'/complete',{method:'POST'})}>{l.completed?'Completed':'Mark complete'}</button>}
-    </li>)}</ol>
-    <h2>Reviews</h2>
-    {course.reviews.map(r=><p key={r.user_id}><strong>{r.username} · {r.rating} ★</strong> {r.review}</p>)}
+    </li>)}</ol></section>
+    <section className="course-detail-section"><h2>Reviews</h2>
+    {course.reviews.map(r=><p className="course-review" key={r.user_id}><strong>{r.username} · {r.rating} ★</strong> {r.review}</p>)}
     {!!course.enrolled && <form onSubmit={e=>{e.preventDefault();action('/review',{method:'PUT',body:JSON.stringify({rating:Number(rating),review})});}}>
       <label>Rating <select value={rating} onChange={e=>setRating(e.target.value)}>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
       <label>Review <textarea maxLength={2000} value={review} onChange={e=>setReview(e.target.value)}/></label>
       <button className="btn btn-primary">{own?'Update review':'Save review'}</button>
-    </form>}
+    </form>}</section>
   </div>;
 }
 
